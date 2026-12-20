@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+*.pyc
+outputs/*
+!outputs/demo/
+outputs/demo/*.mp4
+.pytest_cache/
+assets/generated/
+MUJOCO_LOG.TXT

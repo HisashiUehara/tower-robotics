@@ -1,0 +1,133 @@
+{
+  "plan_id": "mvp_drift_pin_v1",
+  "description": "粗い位置決めのあと、ドリフトピンで孔を引き寄せて合わせ、もう一方の孔にボルト、ピンを抜いて残りの孔にボルトを入れる（重ね継手）",
+  "note": "S4 の target_offset_mm は試験条件（クレーン程度の粗い位置決めを模擬するため、わざと孔をずらして着座させる）。0 にすると通常の精密位置決め",
+  "member": "member_B",
+  "base": "member_A",
+  "steps": [
+    {
+      "id": "S1",
+      "skill": "deliver_material",
+      "name_ja": "鋼材の搬入・仕分け",
+      "params": {}
+    },
+    {
+      "id": "S2",
+      "skill": "grasp",
+      "name_ja": "鋼材の把持",
+      "params": {
+        "approach": 0.25
+      },
+      "retry": 1
+    },
+    {
+      "id": "S3",
+      "skill": "lift_and_transport",
+      "name_ja": "吊り上げ・搬送",
+      "params": {
+        "hover": 0.03,
+        "lift": 0.3
+      },
+      "target": "member_B_target"
+    },
+    {
+      "id": "S4",
+      "skill": "align",
+      "name_ja": "粗位置決め（意図的に約2.5mmずらす）",
+      "params": {
+        "hover": 0.015,
+        "tol": 0.0005,
+        "target_offset_mm": [
+          1.5,
+          -2.0
+        ]
+      }
+    },
+    {
+      "id": "S5",
+      "skill": "seat",
+      "name_ja": "着座",
+      "params": {
+        "force_threshold": 40.0
+      },
+      "retry": 1
+    },
+    {
+      "id": "S6",
+      "skill": "insert_bolts",
+      "name_ja": "ボルト挿入可否の確認（ピン無し）",
+      "params": {
+        "holes": [
+          0,
+          1
+        ]
+      },
+      "expect_fail": true
+    },
+    {
+      "id": "S7",
+      "skill": "drift_pin",
+      "name_ja": "ドリフトピン打ち込み（孔1）",
+      "params": {
+        "hole": 0,
+        "depth": 0.058,
+        "speed": 0.02
+      }
+    },
+    {
+      "id": "S8",
+      "skill": "swing_align",
+      "name_ja": "ピンを軸に旋回して孔2を合わせる",
+      "params": {
+        "pivot": 0,
+        "hole": 1
+      }
+    },
+    {
+      "id": "S9",
+      "skill": "insert_bolts",
+      "name_ja": "ボルト挿入（孔2）",
+      "params": {
+        "holes": [
+          1
+        ]
+      }
+    },
+    {
+      "id": "S10",
+      "skill": "tighten",
+      "name_ja": "ボルト締め付け",
+      "params": {}
+    },
+    {
+      "id": "S11",
+      "skill": "extract_pin",
+      "name_ja": "ドリフトピン引き抜き",
+      "params": {}
+    },
+    {
+      "id": "S12",
+      "skill": "insert_bolts",
+      "name_ja": "ボルト挿入（孔1・ピン跡）",
+      "params": {
+        "holes": [
+          0
+        ]
+      }
+    },
+    {
+      "id": "S13",
+      "skill": "release_and_retract",
+      "name_ja": "把持解放・退避",
+      "params": {}
+    },
+    {
+      "id": "S14",
+      "skill": "inspect_joint",
+      "name_ja": "組立状態の確認（静置・試験荷重）",
+      "params": {
+        "load_n": 2000.0
+      }
+    }
+  ]
+}

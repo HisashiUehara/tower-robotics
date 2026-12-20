@@ -1,0 +1,12 @@
+[project]
+name = "towersim"
+version = "0.1.0"
+description = "Physics simulator for robotic transmission-tower assembly (MVP)"
+requires-python = ">=3.10"
+dependencies = ["mujoco>=3.2", "numpy>=1.26", "pillow>=10", "pygame-ce>=2.5"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

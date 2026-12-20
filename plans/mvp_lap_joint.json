@@ -1,0 +1,91 @@
+{
+  "plan_id": "mvp_lap_joint_v1",
+  "description": "鋼材Bを把持・搬送し、治具上に固定された鋼材Aへ重ね継手で位置合わせ・接合する（MVP）",
+  "note": "工程は暫定。現場経験に基づく工程・手順・許容値はこのファイルを編集して反映する",
+  "member": "member_B",
+  "base": "member_A",
+  "steps": [
+    {
+      "id": "S1",
+      "skill": "deliver_material",
+      "name_ja": "鋼材の搬入・仕分け",
+      "params": {}
+    },
+    {
+      "id": "S2",
+      "skill": "grasp",
+      "name_ja": "鋼材の把持",
+      "params": {
+        "approach": 0.25
+      },
+      "retry": 1
+    },
+    {
+      "id": "S3",
+      "skill": "lift_and_transport",
+      "name_ja": "吊り上げ・搬送",
+      "params": {
+        "hover": 0.03,
+        "lift": 0.3
+      },
+      "target": "member_B_target"
+    },
+    {
+      "id": "S4",
+      "skill": "align",
+      "name_ja": "位置合わせ（孔合わせ）",
+      "params": {
+        "hover": 0.015
+      },
+      "retry": 2
+    },
+    {
+      "id": "S5",
+      "skill": "seat",
+      "name_ja": "着座",
+      "params": {
+        "force_threshold": 40.0
+      },
+      "retry": 1
+    },
+    {
+      "id": "S6",
+      "skill": "insert_bolts",
+      "name_ja": "ボルトの挿入",
+      "params": {},
+      "on_fail": "fine_align_in_contact",
+      "retry": 3
+    },
+    {
+      "id": "S7",
+      "skill": "tighten",
+      "name_ja": "ボルトの締め付け",
+      "params": {}
+    },
+    {
+      "id": "S8",
+      "skill": "release_and_retract",
+      "name_ja": "把持解放・退避",
+      "params": {}
+    },
+    {
+      "id": "S9",
+      "skill": "inspect_joint",
+      "name_ja": "組立状態の確認（静置・試験荷重）",
+      "params": {
+        "load_n": 2000.0
+      }
+    }
+  ],
+  "recovery": {
+    "fine_align_in_contact": [
+      {
+        "skill": "align",
+        "params": {
+          "hover": null,
+          "max_iter": 8
+        }
+      }
+    ]
+  }
+}

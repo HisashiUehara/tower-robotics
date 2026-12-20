@@ -1,0 +1,320 @@
+{
+  "plan_id": "mvp_lap_joint_v1",
+  "summary": {
+    "success": true,
+    "steps_completed": 9,
+    "steps_planned": 9,
+    "sim_time_s": 23.8,
+    "steps_by_evidence": {
+      "PHYSICS_VERIFIED": [
+        "S2",
+        "S3",
+        "S4",
+        "S5",
+        "S8"
+      ],
+      "SIMPLIFIED_MODEL": [
+        "S6",
+        "S7",
+        "S9"
+      ],
+      "VISUAL_ONLY": [
+        "S1"
+      ]
+    }
+  },
+  "steps": [
+    {
+      "step_id": "S1",
+      "name_ja": "鋼材の搬入・仕分け",
+      "evidence": "VISUAL_ONLY",
+      "success": true,
+      "t_start": 0.0,
+      "t_end": 0.0,
+      "metrics": {
+        "member": "member_B",
+        "found_at_m": [
+          0.3,
+          -1.25,
+          0.638
+        ]
+      },
+      "assumptions": [
+        "AGVの搬入は経路アニメーション（mocap）。部材は最初からラック上に置かれている",
+        "部材の識別はシミュレーションの真値（実機では刻印/QRの読取りが必要）"
+      ],
+      "attempts": 1,
+      "evidence_ja": "視覚再現のみ",
+      "duration_s": 0.0
+    },
+    {
+      "step_id": "S2",
+      "name_ja": "鋼材の把持",
+      "evidence": "PHYSICS_VERIFIED",
+      "success": true,
+      "t_start": 0.0,
+      "t_end": 5.199999999999649,
+      "metrics": {
+        "finger_opening_mm": 37.45,
+        "pad_normal_force_N": 799.3,
+        "member_width_mm": 75.0
+      },
+      "assumptions": [
+        "把持力はアクチュエータ上限（片側400N）で制限された摩擦把持。拘束（weld）は使っていない"
+      ],
+      "attempts": 1,
+      "evidence_ja": "物理検証済み",
+      "duration_s": 5.2
+    },
+    {
+      "step_id": "S3",
+      "name_ja": "吊り上げ・搬送",
+      "evidence": "PHYSICS_VERIFIED",
+      "success": true,
+      "t_start": 5.199999999999649,
+      "t_end": 13.900000000001311,
+      "metrics": {
+        "lift_height_mm": 296.5,
+        "grasp_slip_mm": 2.64,
+        "grasp_slip_limit_mm": 10.0,
+        "transport_time_s": 4.0,
+        "transport_hover_mm": 30.0
+      },
+      "assumptions": [
+        "鋼材の自重・慣性に対する摩擦把持の保持を物理計算で確認。把持ずれ（数mm）は次工程の孔合わせで補正する前提",
+        "アームのリンク同士・アームと鋼材の干渉判定は省略（グリッパ・爪のみ衝突あり）"
+      ],
+      "attempts": 1,
+      "evidence_ja": "物理検証済み",
+      "duration_s": 8.7
+    },
+    {
+      "step_id": "S4",
+      "name_ja": "位置合わせ（孔合わせ）",
+      "evidence": "PHYSICS_VERIFIED",
+      "success": true,
+      "t_start": 13.900000000001311,
+      "t_end": 15.000000000001679,
+      "metrics": {
+        "mode": "hover_15mm",
+        "aim_residual_history_mm": [
+          1.839,
+          0.046
+        ],
+        "final_hole_error_mm": 0.046,
+        "intended_offset_mm": [
+          0.0,
+          0.0
+        ],
+        "final_yaw_error_deg": -0.0011,
+        "final_tilt_deg": 0.0041,
+        "tolerance_mm": 0.5
+      },
+      "assumptions": [
+        "ボルト孔位置の計測は真値（ノイズ設定可）。実機ではカメラ/レーザによる孔検出が必要",
+        "サーボ追従誤差（積載物による垂れ）と把持ずれを、孔位置フィードバックで補正する閉ループ制御"
+      ],
+      "attempts": 1,
+      "evidence_ja": "物理検証済み",
+      "duration_s": 1.1
+    },
+    {
+      "step_id": "S5",
+      "name_ja": "着座",
+      "evidence": "PHYSICS_VERIFIED",
+      "success": true,
+      "t_start": 15.000000000001679,
+      "t_end": 18.60000000000057,
+      "metrics": {
+        "contact_force_N": 181.4,
+        "descent_mm": 16.0,
+        "face_gap_mm": 0.013,
+        "hole_error_after_seat_mm": 0.019
+      },
+      "assumptions": [
+        "着座は接触力（法線力）しきい値で判定。力覚センサは接触力の真値で代用"
+      ],
+      "attempts": 1,
+      "evidence_ja": "物理検証済み",
+      "duration_s": 3.6
+    },
+    {
+      "step_id": "S6",
+      "name_ja": "ボルトの挿入",
+      "evidence": "SIMPLIFIED_MODEL",
+      "success": true,
+      "t_start": 18.60000000000057,
+      "t_end": 18.60000000000057,
+      "metrics": {
+        "holes": [
+          0,
+          1
+        ],
+        "hole_offsets_mm": [
+          0.016,
+          0.019
+        ],
+        "bolt_clearance_mm": 1.5,
+        "bolt": "M16 / 孔径17.5mm"
+      },
+      "assumptions": [
+        "ボルト挿入の動作は物理計算していない。孔ずれ ≤ 孔クリアランス の幾何判定のみ",
+        "ボルトの表示は視覚再現のみ（衝突なし・質量なし）"
+      ],
+      "attempts": 1,
+      "evidence_ja": "簡略化モデル",
+      "duration_s": 0.0
+    },
+    {
+      "step_id": "S7",
+      "name_ja": "ボルトの締め付け",
+      "evidence": "SIMPLIFIED_MODEL",
+      "success": true,
+      "t_start": 18.60000000000057,
+      "t_end": 18.900000000000404,
+      "metrics": {
+        "joint_model": "weld equality constraint (rigid)"
+      },
+      "assumptions": [
+        "締付けは剛結（weld拘束）に置換。軸力・トルク管理・すべり・支圧は未モデル化"
+      ],
+      "attempts": 1,
+      "evidence_ja": "簡略化モデル",
+      "duration_s": 0.3
+    },
+    {
+      "step_id": "S8",
+      "name_ja": "把持解放・退避",
+      "evidence": "PHYSICS_VERIFIED",
+      "success": true,
+      "t_start": 18.900000000000404,
+      "t_end": 21.299999999999073,
+      "metrics": {
+        "member_shift_on_release_mm": 0.006
+      },
+      "assumptions": [
+        "解放後の部材は重力・接触・接合拘束のみで支持される"
+      ],
+      "attempts": 1,
+      "evidence_ja": "物理検証済み",
+      "duration_s": 2.4
+    },
+    {
+      "step_id": "S9",
+      "name_ja": "組立状態の確認（静置・試験荷重）",
+      "evidence": "SIMPLIFIED_MODEL",
+      "success": true,
+      "t_start": 21.299999999999073,
+      "t_end": 23.799999999997688,
+      "metrics": {
+        "hole_error_at_rest_mm": 0.022,
+        "test_load_N": [
+          0.0,
+          2000.0,
+          -2000.0
+        ],
+        "shift_under_load_mm": 0.002,
+        "joint_force_N": [
+          -737.4,
+          862.2,
+          252.2
+        ],
+        "joint_moment_Nm": [
+          -39.9,
+          77.4,
+          1246.1
+        ],
+        "per_bolt_shear_N": 13028.5,
+        "per_bolt_tension_N": 996.9,
+        "bolt_shear_utilisation": 0.434
+      },
+      "assumptions": [
+        "静置後の孔ずれ・部材の変位は物理計算の結果",
+        "試験荷重は部材先端への外力（xfrc_applied）。接合部の反力は剛結拘束の拘束力から算出",
+        "ボルト1本あたりのせん断力 = 拘束力を2本で等分 + 面内モーメント/ピッチ の概算。設計照査ではない"
+      ],
+      "attempts": 1,
+      "evidence_ja": "簡略化モデル",
+      "duration_s": 2.5
+    }
+  ],
+  "events": [
+    {
+      "t": 0.0,
+      "kind": "plan",
+      "msg": "start mvp_lap_joint_v1"
+    },
+    {
+      "t": 0.0,
+      "kind": "step",
+      "msg": "S1 鋼材の搬入・仕分け attempt 1",
+      "success": true
+    },
+    {
+      "t": 5.2,
+      "kind": "step",
+      "msg": "S2 鋼材の把持 attempt 1",
+      "success": true
+    },
+    {
+      "t": 13.9,
+      "kind": "step",
+      "msg": "S3 吊り上げ・搬送 attempt 1",
+      "success": true
+    },
+    {
+      "t": 15.0,
+      "kind": "step",
+      "msg": "S4 位置合わせ（孔合わせ） attempt 1",
+      "success": true
+    },
+    {
+      "t": 18.6,
+      "kind": "step",
+      "msg": "S5 着座 attempt 1",
+      "success": true
+    },
+    {
+      "t": 18.6,
+      "kind": "step",
+      "msg": "S6 ボルトの挿入 attempt 1",
+      "success": true
+    },
+    {
+      "t": 18.9,
+      "kind": "step",
+      "msg": "S7 ボルトの締め付け attempt 1",
+      "success": true
+    },
+    {
+      "t": 21.3,
+      "kind": "step",
+      "msg": "S8 把持解放・退避 attempt 1",
+      "success": true
+    },
+    {
+      "t": 23.8,
+      "kind": "step",
+      "msg": "S9 組立状態の確認（静置・試験荷重） attempt 1",
+      "success": true
+    },
+    {
+      "t": 23.8,
+      "kind": "plan",
+      "msg": "end"
+    }
+  ],
+  "not_modelled": [
+    "ボルト挿入の動力学（孔とボルトの接触・かじり）",
+    "ボルト締付けの軸力・トルク・すべり耐力・支圧（剛結拘束で代用）",
+    "鋼材の弾性変形・たわみ（剛体）",
+    "アームのリンク間・アームと鋼材の干渉（グリッパの爪とパッドのみ衝突判定あり）",
+    "孔位置の画像認識（真値＋任意ノイズで代用）",
+    "クレーン・AGV の動力学（mocap による経路アニメーション）",
+    "風・地盤・高所作業特有の条件"
+  ],
+  "wall_time_s": 11.57,
+  "sensor_noise_m": 0.0,
+  "seed": 0,
+  "video": "assembly.mp4"
+}
