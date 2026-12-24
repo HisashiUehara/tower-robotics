@@ -85,17 +85,21 @@ class GameUI(TempoMixin):
     # ================================================================ top level
     def run(self, start: tuple[Contract, bool] | None = None) -> None:
         try:
-            while True:
-                choice, start = start or self.title(), None
-                if choice is None:
-                    return
-                session, record, last = self.play(*choice)
-                self.result(session, record, last)
+            self.contracts_loop(start)
         except Quit:
             pass
         finally:
             self.sfx.stop_all()
             pygame.quit()
+
+    def contracts_loop(self, start: tuple[Contract, bool] | None = None) -> None:
+        """The joint-training contracts: title, play, result, until Esc on the title."""
+        while True:
+            choice, start = start or self.title(), None
+            if choice is None:
+                return
+            session, record, last = self.play(*choice)
+            self.result(session, record, last)
 
     def _events(self) -> list[pygame.event.Event]:
         evs = pygame.event.get()
