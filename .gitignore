@@ -7,3 +7,8 @@ outputs/demo/*.mp4
 .pytest_cache/
 assets/generated/
 MUJOCO_LOG.TXT
+
+# secrets
+.env
+.env.*
+!.env.example
