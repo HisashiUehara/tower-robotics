@@ -47,7 +47,7 @@
 ### Mac
 
 ```bash
-git clone https://github.com/<アカウント名>/tower-robotics.git
+git clone https://github.com/HisashiUehara/tower-robotics.git
 cd tower-robotics
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
@@ -57,7 +57,7 @@ python3 -m venv .venv
 ### Windows（PowerShell）
 
 ```powershell
-git clone https://github.com/<アカウント名>/tower-robotics.git
+git clone https://github.com/HisashiUehara/tower-robotics.git
 cd tower-robotics
 py -3.11 -m venv .venv
 .venv\Scripts\pip install -r requirements.txt
@@ -68,7 +68,7 @@ py -3.11 -m venv .venv
 
 ```bash
 sudo apt install python3-venv git fonts-noto-cjk libgl1
-git clone https://github.com/<アカウント名>/tower-robotics.git
+git clone https://github.com/HisashiUehara/tower-robotics.git
 cd tower-robotics
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
