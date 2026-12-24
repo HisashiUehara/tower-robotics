@@ -95,3 +95,38 @@ def test_site_scene_compiles_with_every_moving_body():
     assert {"crane_upper", "hook", "agv0", "agv1", "robot0", "robot1"} <= names
     assert all(f"m_{p.id}" in names for p in M.level1_parts())
     assert all(f"footing{k}" in names and f"stub{k}" in names for k in range(4))
+
+
+def _play(style: str, seed: int):
+    import os
+
+    os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
+    os.environ.setdefault("SDL_AUDIODRIVER", "dummy")
+    from towersim.site.bot import Bot
+    from towersim.site.game import SiteGame
+
+    g = SiteGame(fast=True, bot=Bot(style, seed), render_every=60)
+    try:
+        return g.play_site(seed=seed)
+    finally:
+        import pygame
+
+        pygame.quit()
+
+
+def test_careful_play_runs_start_to_finish_and_ranks_well():
+    rec = _play("careful", 1)
+    assert rec is not None and rec["outcome"] == "完工"
+    assert rec["rank"] in ("S", "A")
+    st = rec["stats"]
+    assert st["wind_violations"] == 0 and st["wrong_installed"] == 0 and st["unmarked_left"] == 0
+    assert st["elapsed_s"] < M.DEADLINE_S
+
+
+def test_sloppy_play_finishes_but_the_failures_are_charged():
+    rec = _play("sloppy", 2)
+    assert rec is not None
+    labels = " ".join(label for label, _ in rec["lines"])
+    for word in ("取付間違い", "締め忘れ", "強風"):
+        assert word in labels
+    assert rec["rank"] in ("C", "D")
