@@ -42,6 +42,7 @@
 
 ## インストール
 
+対応OS: **Mac と Windows**（Linux は対象外です）。
 必要なもの: **Python 3.10〜3.12**、git、OpenGL が使えるPC（普通のノートPCで動きます。GPUは不要）。
 
 ### Mac
@@ -64,25 +65,14 @@ py -3.11 -m venv .venv
 .venv\Scripts\python play.py
 ```
 
-### Linux（Ubuntu / Debian の例）
-
-```bash
-sudo apt install python3-venv git fonts-noto-cjk libgl1
-git clone https://github.com/HisashiUehara/tower-robotics.git
-cd tower-robotics
-python3 -m venv .venv
-.venv/bin/pip install -r requirements.txt
-.venv/bin/python play.py
-```
-
 起動するとタイトル画面が出ます。「新しい工事: 基礎＋1段目を建てる」を選んで Enter。
 `play.py --site` ですぐ工事から、`play.py --joint` で継手の訓練から始まります。
 
 ### うまく動かないとき
 
-- **日本語が □ になる**: 日本語フォントが見つかっていません。Mac はヒラギノ、Windows は游ゴシック／メイリオ、Linux は `fonts-noto-cjk` を使います。
+- **日本語が □ になる**: 日本語フォントが見つかっていません。Mac はヒラギノ、Windows は游ゴシック／メイリオを使います。
 - **Python のバージョン**: MuJoCo の配布版が対応している 3.10〜3.12 を使ってください（開発は macOS ＋ Python 3.11 で確認）。
-- **Windows・Linux**: 作者の手元では macOS でしか確かめていません。動いた・動かなかったを Issue で教えてもらえると助かります。
+- **Windows**: 作者の手元では macOS でしか確かめていません。動いた・動かなかったを Issue で教えてもらえると助かります。
 
 ## 感想・不具合はIssueへ
 

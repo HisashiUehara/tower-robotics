@@ -42,6 +42,7 @@ A four-page tutorial comes first, and the bottom line of the screen always lists
 
 ## Install
 
+Supported: **macOS and Windows** (Linux is not supported).
 You need **Python 3.10–3.12**, git, and a computer with OpenGL (an ordinary laptop is fine; no GPU needed).
 
 ### macOS
@@ -64,25 +65,14 @@ py -3.11 -m venv .venv
 .venv\Scripts\python play.py
 ```
 
-### Linux (Ubuntu / Debian)
-
-```bash
-sudo apt install python3-venv git fonts-noto-cjk libgl1
-git clone https://github.com/HisashiUehara/tower-robotics.git
-cd tower-robotics
-python3 -m venv .venv
-.venv/bin/pip install -r requirements.txt
-.venv/bin/python play.py
-```
-
 The title screen opens. Choose 「新しい工事: 基礎＋1段目を建てる」 (new job: foundation and first panel) and press Enter.
 `play.py --site` starts the job at once; `play.py --joint` opens the joint training.
 
 ### Troubleshooting
 
-- **Japanese text shows as boxes**: no Japanese font was found. The game uses Hiragino on macOS, Yu Gothic / Meiryo on Windows, and `fonts-noto-cjk` on Linux.
+- **Japanese text shows as boxes**: no Japanese font was found. The game uses Hiragino on macOS and Yu Gothic / Meiryo on Windows.
 - **Python version**: use 3.10–3.12, which MuJoCo's wheels support (developed on macOS with Python 3.11).
-- **Windows and Linux**: so far it has only been tried on macOS. Please tell us in an Issue whether it works for you.
+- **Windows**: so far it has only been tried on macOS. Please tell us in an Issue whether it works for you.
 
 ## Feedback and bugs: open an Issue
 
