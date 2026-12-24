@@ -17,6 +17,7 @@ import numpy as np
 import pygame
 
 from towersim.app import ROOT
+from towersim.fonts import japanese_font
 from towersim.game.camera import KEYS, CameraRig, erection_shot
 from towersim.game.contracts import CONTRACTS, Contract
 from towersim.game.scoring import BOLT_CLEARANCE_MM, PIN_CAPTURE_MM, Settlement, settle
@@ -28,7 +29,6 @@ from towersim.scene import builder, erection
 W, H = 1280, 720
 FPS = 30
 OUT = ROOT / "outputs" / "game"
-FONT_DIR = Path("/System/Library/Fonts")
 INK, INK2, INK3 = (245, 247, 250), (196, 203, 212), (140, 148, 160)
 PANEL, PANEL_EDGE = (14, 18, 26, 200), (255, 255, 255, 28)
 OK_GREEN, PIN_AMBER, BAD_RED, ACCENT, GOLD = (72, 200, 120), (245, 175, 50), (238, 84, 72), (110, 170, 255), (255, 206, 84)
@@ -43,10 +43,13 @@ class Quit(Exception):
 
 
 def font(size: int, weight: int = 6) -> pygame.font.Font:
-    for name in (f"ヒラギノ角ゴシック W{weight}.ttc", "Hiragino Sans GB.ttc"):
-        if (FONT_DIR / name).exists():
-            return pygame.font.Font(str(FONT_DIR / name), size)
-    return pygame.font.Font(None, size)
+    path = japanese_font(weight)
+    if path is None:
+        if not getattr(font, "warned", False):
+            font.warned = True
+            print("警告: 日本語フォントが見つかりません。README の「日本語フォント」を参照してください。")
+        return pygame.font.Font(None, size)
+    return pygame.font.Font(str(path), size)
 
 
 def load_history() -> list[dict]:

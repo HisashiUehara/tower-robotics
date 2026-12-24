@@ -10,21 +10,13 @@ import mujoco
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
+from towersim.fonts import japanese_font
 from towersim.verification import EVIDENCE_JA, Evidence
 
 EVIDENCE_COLOR = {Evidence.PHYSICS: (40, 170, 70), Evidence.SIMPLIFIED: (225, 150, 20), Evidence.VISUAL: (150, 150, 160)}
-FONT_CANDIDATES = [
-    "/System/Library/Fonts/ヒラギノ角ゴシック W6.ttc",
-    "/System/Library/Fonts/Hiragino Sans GB.ttc",
-    "/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc",
-]
-
-
 def _font(size: int):
-    for f in FONT_CANDIDATES:
-        if Path(f).exists():
-            return ImageFont.truetype(f, size)
-    return ImageFont.load_default()
+    path = japanese_font(6)
+    return ImageFont.truetype(str(path), size) if path else ImageFont.load_default()
 
 
 class Recorder:

@@ -1,0 +1,40 @@
+name: 感想・提案 / Feedback
+description: 遊んだ感想、詰まったところ、こうしてほしい / Impressions, where you got stuck, ideas
+title: "[感想] "
+labels: ["feedback"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        遊んでくれてありがとうございます！ 書けるところだけで大丈夫です。
+        Thanks for playing! Fill in whatever you like.
+  - type: dropdown
+    id: mode
+    attributes:
+      label: 遊んだモード / Mode
+      options:
+        - 基礎＋1段目 / Foundation + first panel
+        - 継手の訓練 / Joint training
+    validations:
+      required: true
+  - type: input
+    id: result
+    attributes:
+      label: ランクとかかった時間 / Rank and time
+      placeholder: "例: B、8分くらい / e.g. B, about 8 min"
+  - type: dropdown
+    id: difficulty
+    attributes:
+      label: 難しさ / Difficulty
+      options:
+        - かんたんすぎる / Too easy
+        - ちょうどいい / About right
+        - むずかしすぎる / Too hard
+  - type: textarea
+    id: stuck
+    attributes:
+      label: 詰まったところ・わかりにくかったところ / Where you got stuck or confused
+  - type: textarea
+    id: good
+    attributes:
+      label: よかったところ・こうしてほしいところ / What you liked, what you would change

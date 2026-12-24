@@ -1,0 +1,44 @@
+name: 不具合 / Bug report
+description: 起動しない、落ちる、表示がおかしい / It does not start, it crashes, something looks wrong
+title: "[不具合] "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: 何が起きたか / What happened
+      description: 期待した動きと、実際の動き / What you expected and what you saw
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 再現手順 / Steps to reproduce
+      placeholder: |
+        1. play.py を起動 / start play.py
+        2. ...
+  - type: input
+    id: os
+    attributes:
+      label: OS
+      placeholder: "例 / e.g. macOS 15 (Apple Silicon), Windows 11, Ubuntu 24.04"
+    validations:
+      required: true
+  - type: input
+    id: python
+    attributes:
+      label: Python のバージョン / Python version
+      description: "`python --version` の結果 / output of `python --version`"
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: エラーメッセージ / Error output
+      description: ターミナルに出た文字をそのまま貼ってください（自分のPCのユーザー名などが入っていたら消してOK） / Paste the terminal output (feel free to remove your user name or paths)
+      render: text
+  - type: textarea
+    id: screenshot
+    attributes:
+      label: スクリーンショット / Screenshot
+      description: あれば / if you have one
