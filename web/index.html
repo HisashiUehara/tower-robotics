@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0e121a">
+<title>鉄塔請負 | ブラウザ版</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+<body>
+<main id="stage" data-mode="loading">
+  <canvas id="scene" aria-label="工事現場の3D表示。ドラッグで視点を回せます"></canvas>
+  <div id="shade"></div>
+  <header id="top">
+    <p id="phase"></p>
+    <p id="clock"></p>
+    <b id="fast" hidden>×3</b>
+    <div id="windbox"><span id="wind"></span><div class="bar"><i id="windbar"></i></div></div>
+  </header>
+  <nav id="corner">
+    <button id="pause" data-key="Escape" title="一時停止（Esc）"><kbd>Esc</kbd><span>一時停止</span></button>
+    <button id="mute" title="音の入・切（M）"><kbd>M</kbd><span>音 入</span></button>
+  </nav>
+  <aside id="left" aria-label="現場の状況">
+    <ol id="steps"></ol>
+    <div class="row"><span id="parts"></span><div class="bar"><i id="partsbar"></i></div></div>
+    <p id="deflection"></p>
+    <div id="agvs" hidden></div>
+    <b id="stopped" hidden>作業中止中</b>
+  </aside>
+  <div id="toasts" role="status"></div>
+  <div id="dock">
+    <button id="alert" data-key="s" hidden></button>
+    <section id="panel" class="panel center" aria-live="off"><h2>鉄塔請負</h2><p>現場を読み込み中…</p></section>
+    <footer id="hints"></footer>
+  </div>
+</main>
+<script type="module" src="game.mjs"></script>
+</body>
+</html>

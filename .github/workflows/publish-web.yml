@@ -1,0 +1,56 @@
+# ブラウザ版をテストし、通ったときだけ GitHub Pages（gh-pages ブランチ）を更新する。
+name: ブラウザ版を公開
+
+on:
+  push:
+    branches: [main, feat/tower-contract-web]
+    paths: ['web/**', 'LICENSE', '.github/workflows/publish-web.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publish-web
+  cancel-in-progress: true
+
+jobs:
+  publish:
+    # 公開ページを持つリポジトリだけで動かす。ほかのフォークや本家では何もしない。
+    if: github.repository == 'susumutomita/tower-robotics'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - run: npx playwright-core install --with-deps chromium
+      - name: ブラウザで最後まで遊ぶテスト
+        env:
+          TOWER_SOFTWARE_GL: 1
+        run: |
+          node node_modules/vite/bin/vite.js preview --host 127.0.0.1 --port 4173 --strictPort &
+          curl --silent --fail --output /dev/null --retry 20 --retry-delay 1 --retry-connrefused http://127.0.0.1:4173/
+          npm run test:browser
+      - name: gh-pages ブランチを更新
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd dist
+          touch .nojekyll
+          git init --quiet --initial-branch=gh-pages
+          git add --all
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit --quiet --message "deploy: ${GITHUB_REF_NAME} ${GITHUB_SHA}"
+          git push --force "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" gh-pages
