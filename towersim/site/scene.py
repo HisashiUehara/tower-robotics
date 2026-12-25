@@ -238,6 +238,7 @@ class Poser:
 
     def forward(self) -> None:
         mujoco.mj_kinematics(self.m, self.d)
+        mujoco.mj_camlight(self.m, self.d)  # without this light_xdir stays zero: no sun, no shadows
 
 
 def yaw_to(xy) -> float:
