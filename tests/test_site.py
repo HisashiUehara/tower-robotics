@@ -97,6 +97,19 @@ def test_site_scene_compiles_with_every_moving_body():
     assert all(f"footing{k}" in names and f"stub{k}" in names for k in range(4))
 
 
+def test_sun_shines_after_posing():
+    import mujoco
+
+    from towersim.site.scene import Poser, load_site_model
+
+    m = load_site_model()
+    d = mujoco.MjData(m)
+    Poser(m, d).forward()
+    sun = d.light_xdir[m.light("sun").id]
+    assert np.linalg.norm(sun) == pytest.approx(1.0)  # stays (0, 0, 0) unless mj_camlight runs
+    assert sun[2] < -0.5  # and it shines down
+
+
 def _play(style: str, seed: int):
     import os
 
