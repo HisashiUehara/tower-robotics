@@ -1,0 +1,20 @@
+{
+  "name": "tower-contract-web",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "vite build --base ./",
+    "test": "node --test model.test.mjs",
+    "test:browser": "node check.cjs",
+    "preview": "vite preview --host 127.0.0.1",
+    "postbuild": "node copy-licenses.mjs"
+  },
+  "dependencies": {
+    "three": "0.188.0"
+  },
+  "devDependencies": {
+    "playwright-core": "1.62.1",
+    "vite": "8.4.6"
+  }
+}

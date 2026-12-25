@@ -42,7 +42,7 @@ A four-page tutorial comes first, and the bottom line of the screen always lists
 
 ## Browser edition
 
-The [web edition](web/) is a lightweight, static port of the foundation and first-panel game, with touch controls and no player-side installation. For the original rendering or physics-based joint training, use the Python edition below.
+The [web edition](web/) uses the desktop 3D site and structural members for the foundation-to-settlement game. It has keyboard and touch controls and can be hosted as static files with no player-side installation. For physics-based joint training, use the Python edition below.
 
 See the [web README](web/README.md) for local serving and tests.
 
