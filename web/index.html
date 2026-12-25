@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#18292b">
+<title>鉄塔請負 | ブラウザ版</title>
+<link rel="stylesheet" href="style.css">
+<body>
+<main>
+<header><div><p class="eyebrow">TOWER CONTRACT / FIELD 01</p><h1>鉄塔請負</h1></div><div class="badge">基礎＋1段目 · ブラウザ版</div></header>
+<div class="layout">
+  <section class="field" aria-label="工事現場">
+    <div class="canvas-wrap"><canvas id="scene" width="900" height="620" aria-label="鉄塔の組立状況"></canvas>
+    <div class="telemetry" aria-label="現場情報"><span id="clock">00:00</span><span id="wind">風速 4.0 m/s</span><span id="progress">部材 0 / 16</span></div>
+    <div class="camera"><button id="camera-left" aria-label="視点を左に回す">↶</button><button id="camera-right" aria-label="視点を右に回す">↷</button></div></div>
+    <div class="field-tools" id="tools" hidden><button id="wind-stop">作業中止 <kbd>S</kbd></button><button id="speed" aria-pressed="false">早送り <kbd>Tab</kbd></button></div>
+  </section>
+  <section class="work" aria-labelledby="title">
+    <nav id="stages" aria-label="工事工程"></nav>
+    <div id="content"></div>
+    <p id="notice" role="status"></p>
+  </section>
+</div>
+<footer>ゲーム用の簡略モデルです。実際の工事・安全・設計の判断には使わないでください。</footer>
+</main>
+<script type="module" src="game.mjs"></script>
+</body>
+</html>

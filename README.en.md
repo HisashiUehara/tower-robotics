@@ -40,6 +40,12 @@ You give orders to robots, a self-driving crane and autonomous haul vehicles, ta
 
 A four-page tutorial comes first, and the bottom line of the screen always lists the keys you can use right now.
 
+## Browser edition
+
+The [web edition](web/) is a lightweight, static port of the foundation and first-panel game, with touch controls and no player-side installation. For the original rendering or physics-based joint training, use the Python edition below.
+
+See the [web README](web/README.md) for local serving and tests.
+
 ## Install
 
 You need **Python 3.10–3.12**, git, and a computer with OpenGL (an ordinary laptop is fine; no GPU needed).
