@@ -1,346 +1,725 @@
-import {corners, parts, bundles, clamp, foundation, deflection, settle, Logistics, footingGreen, FOUNDATION_TOL, TILT_TOL, AIM_TOL, TORQUE_PERIOD} from './model.mjs';
-import {loadSiteView} from './site-view.mjs';
-const $=id=>document.getElementById(id);
-const money=new Intl.NumberFormat('ja-JP',{style:'currency',currency:'JPY'});
-const stages=['基礎','搬入','組立','本締め','点検','精算'];
-let s, view, angle=0, prev=performance.now(), noticeUntil=0;
-const smooth = x => x*x*(3-2*x);
-const sampleNormal = () => Math.sqrt(-2*Math.log(Math.max(Number.MIN_VALUE,Math.random())))*Math.cos(2*Math.PI*Math.random());
-const selectPair = (start,count,p) => {
-  const a=Math.floor(Math.random()*count),b=(a+1+Math.floor(Math.random()*(count-1)))%count;
-  return new Set(Math.random()<p?[a+start,b+start]:[a+start]);
-};
-const fresh=()=>({mode:'title', stage:0, elapsed:0, phase:0, i:0, part:0, wind:4, stopped:false, fast:false,
-  foot:corners.map(()=>[0,0].map(()=>Math.round((7+Math.random()*8)*(Math.random()<.5?-1:1)))),
-  placed:new Set(),wrong:new Set(),guys:new Set(),order:[],groups:[],violations:0,deformed:0,rework:0,hits:0,replaced:0,
-  issues:selectPair(4,12,.35),exposure:0,counted:false,deformCounted:false,gusts:[],windPhase:Array.from({length:3},()=>Math.random()*Math.PI*2)});
-const part=()=>parts[s.part];
-const group=()=>s.groups[s.i];
-const status=(msg)=>{$('notice').textContent=msg;noticeUntil=performance.now()+3800};
-const mode=(m,stage=s.stage)=>{Object.assign(s,{mode:m,stage,phase:0});render()};
-const button=(text,action,primary=false)=>{const b=document.createElement('button');b.textContent=text;
-  if(primary)b.classList.add('primary');b.onclick=action;return b};
-const paragraph=(text,cls)=>{const p=document.createElement('p');p.className=cls;p.textContent=text;return p};
-const checkModes=['material','swing','aim','check','set','robot_bolt','torque'];
-const active=()=>!['title','result'].includes(s.mode);
-const work=()=>checkModes.includes(s.mode);
-const canAccelerate=()=>['pour','backfill','haul','material','set','robot_bolt'].includes(s.mode);
-function render(){
-  const box=$('content');box.replaceChildren();
-  $('stages').replaceChildren(...stages.map((name,i)=>{const el=document.createElement('span');el.className='step';el.textContent=`${i+1} ${name}`;
-    if(i===s.stage&&active())el.setAttribute('aria-current','step');return el}));
-  $('tools').hidden=!active();
-  $('wind-stop').hidden=s.stage<2||s.stage>3;
-  $('speed').hidden=!canAccelerate();
-  const h=document.createElement('h2');h.id='title';box.append(h);
-  let actions=document.createElement('div');actions.className='actions';
-  const show=(title,detail)=>{h.textContent=title;box.append(paragraph(detail,'detail'))};
-  const act=(label,fn,primary=false)=>{const b=button(label,fn,primary);actions.append(b);return b};
-  const pair=(left,l,right,r)=>{
-    const row=document.createElement('div');row.className='pairs';
-    for(const [label,value] of [[left,l],[right,r]]){const item=document.createElement('span'),strong=document.createElement('strong');item.append(label,strong);strong.textContent=value;row.append(item)}
-    box.append(row);
-  };
-  if(s.mode==='title'){
-    show('今日の現場：基礎と1段目','あなたは現場監督。4脚の位置を合わせ、部材16本を組み、締め忘れと強風に気をつけて完工してください。');
-    act('工事を始める',()=>mode('brief'),true);
-  }else if(s.mode==='brief'){
-    show('作業前ミーティング','まず4脚の位置を合わせ、コンクリートを打設します。次にAGVで部材を運び、クレーンとロボットで1段目を組みます。');
-    box.append(paragraph('風が10 m/s以上になったら作業を止め、風が収まってから再開。最後に合いマークと検査結果を確認します。','detail'));
-    act('基礎の据付へ',confirmAction,true);
-  }else if(s.mode==='foot'){
-    show(`基礎材の据付 ${s.i+1}/4`,'矢印で1 mmずつ調整。中央から2 mm以内が優、5 mm以内が据付の許容範囲です。');
-    box.append(target(true));pair('左右のずれ',s.foot[s.i][0]+' mm','前後のずれ',s.foot[s.i][1]+' mm');
-    const grade=paragraph('','detail');grade.id='foot-grade';box.append(grade);
-    for(const [label,x,y] of [['←',-1,0],['→',1,0],['↑',0,-1],['↓',0,1]])act(label,()=>adjust(x,y));
-    act('据え付ける',confirmAction,true);
-  }else if(s.mode==='found_check'){
-    const rep=foundation(s.foot);
-    show('基礎寸法の検査','根開き・対角と、4脚の平均ずれを検査します。打設後に位置がわずかに動く場合があります。');
-    const table=document.createElement('table');table.setAttribute('aria-label','基礎寸法');
-    for(const [label,value,max] of [...rep.sides.map((v,i)=>[`根開き ${i+1}`,v,FOUNDATION_TOL]),...rep.diags.map((v,i)=>[`対角 ${i+1}`,v,FOUNDATION_TOL]),['建て入れ',rep.tilt,TILT_TOL]]){
-      row(table,[label,`${value.toFixed(1)} mm`,Math.abs(value)<=max?'許容内':'許容外']);
+// 鉄塔請負 基礎＋1段目。towersim/site/game.py の進行を async 関数に移したもの。
+// どの工程も「await this.tick() で1フレーム進め、押されたキーを受け取る」形で書いてある。
+import * as T from 'three';
+import * as M from './model.mjs';
+import {loadSiteView, yawQuat} from './site-view.mjs';
+import {Hud} from './hud.mjs';
+import {Sfx} from './sound.mjs';
+
+const PHASES = [['found', '基礎の据付'], ['haul', '資材の自動運搬'], ['erect', '1段目の組立'], ['bolt', '本締め'],
+  ['marks', '合いマーク点検'], ['inspect', '完了検査']];
+const SLING = 1.4, SAFE_Z = 8;
+const SWING_T = 1.7, SWING_LIMIT = 14, SWING_DONE = 2.5;
+const AIM_CAPTURE_MM = 5, TORQUE_P = 1.5;
+const ARROWS = {ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1]};
+const STORE = 'tower-contract';
+
+class Abort extends Error {} // 一時停止の画面から工事をやめた
+const {smooth, clamp} = M;
+const deg = T.MathUtils.radToDeg, rad = T.MathUtils.degToRad;
+const v3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
+const up = z => v3(0, 0, z);
+
+/** x軸を d に向け、z軸をなるべく上に保つ姿勢（scene.py の quat_x_along）。 */
+function quatAlong(d) {
+  const x = d.clone().normalize();
+  const y = (Math.abs(x.z) < .95 ? v3(0, 0, 1) : v3(1, 0, 0)).cross(x).normalize();
+  return new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(x, y, x.clone().cross(y)));
+}
+
+const load = () => { try { return JSON.parse(localStorage.getItem(STORE)) ?? {}; } catch { return {}; } };
+const save = patch => { try { localStorage.setItem(STORE, JSON.stringify({...load(), ...patch})); } catch { /* 保存できなくても遊べる */ } };
+
+// ---------------------------------------------------------------- 入力
+class Input {
+  constructor(canvas) {
+    this.queue = [];
+    this.held = new Set();
+    this.user = {az: 0, el: 0, zoom: 1};
+    addEventListener('keydown', e => {
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
+      const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+      if (!/^(Enter|Escape|Backspace|Arrow\w+|[ sxfcm123])$/.test(key)) return;
+      // Tab で選んだボタンの Enter / Space は、ブラウザのクリックに任せる
+      if ((key === 'Enter' || key === ' ') && document.activeElement?.matches('button:focus-visible')) return;
+      e.preventDefault();
+      if (key in ARROWS) this.held.add(key);
+      if (!e.repeat) this.press(key);
+    });
+    addEventListener('keyup', e => this.held.delete(e.key));
+    addEventListener('blur', () => this.held.clear());
+
+    const pointers = new Map();
+    const spread = () => { const [a, b] = [...pointers.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
+    canvas.addEventListener('pointerdown', e => { canvas.setPointerCapture(e.pointerId); pointers.set(e.pointerId, {x: e.clientX, y: e.clientY}); });
+    canvas.addEventListener('pointermove', e => {
+      const p = pointers.get(e.pointerId);
+      if (!p) return;
+      const before = pointers.size === 2 ? spread() : 0, dx = e.clientX - p.x, dy = e.clientY - p.y;
+      Object.assign(p, {x: e.clientX, y: e.clientY});
+      if (before) this.zoom(before / Math.max(1, spread()));
+      else {
+        this.user.az -= dx * .3;
+        this.user.el = clamp(this.user.el - dy * .3, -50, 30);
+      }
+    });
+    for (const type of ['pointerup', 'pointercancel']) canvas.addEventListener(type, e => pointers.delete(e.pointerId));
+    canvas.addEventListener('wheel', e => { e.preventDefault(); this.zoom(Math.exp(clamp(e.deltaY, -120, 120) * .0011)); }, {passive: false});
+  }
+  press(key) { this.queue.push(key); }
+  take() { return this.queue.splice(0); }
+  zoom(k) { this.user.zoom = clamp(this.user.zoom * k, .35, 2.5); }
+  resetView() { Object.assign(this.user, {az: 0, el: 0, zoom: 1}); }
+}
+
+// ---------------------------------------------------------------- 本体
+class SiteGame {
+  constructor(view, hud, input, sfx) {
+    Object.assign(this, {view, hud, input, sfx, last: performance.now(), dt: 0, wall: 0, fast: false});
+    this.shot = [[11, 3, 5], 46, 200, -16];
+  }
+
+  async run() {
+    for (;;) {
+      await this.menu();
+      try {
+        await this.playSite();
+      } catch (e) {
+        if (!(e instanceof Abort)) throw e;
+      }
     }
-    box.append(table);act('コンクリートを打設する',confirmAction,true);
-  }else if(['pour','cure','backfill'].includes(s.mode)){
-    const messages={pour:['コンクリート打設','基礎をコンクリートで固定します。'],cure:['養生28日','養生期間は現場時計に含めず、スキップします。'],backfill:['埋戻し','基礎の周囲を戻し、資材を搬入できる状態にします。']};
-    show(...messages[s.mode]);
-  }else if(s.mode==='order'){
-    show('資材の搬入順','3種類の搬入順を指定してください。主柱材から搬入すると、後の工事を始めやすくなります。');
-    for(const [i,label] of bundles.entries()) { const b=act(label,()=>order(i),s.order.length===i);b.disabled=s.order.includes(i); }
-    box.append(paragraph(s.order.map(i=>bundles[i]).join(' → ')||'順番を選んでください。','detail'));
-    if(s.order.length)act('搬入順をやり直す',()=>{s.order=[];render()});
-  }else if(s.mode==='haul'){
-    show('AGVが資材を搬入中','2台が資材を運びます。橋では一車線になるため、すれ違う車は待機します。');
-    const p=paragraph('','detail');p.id='haul-status';box.append(p);
-  }else if(s.mode==='material'){
-    show('資材の到着待ち',`${bundles[part().kind]}が届くまで作業を待機します。`);
-    const p=paragraph('','detail');p.id='haul-status';box.append(p);
-  }else if(s.mode==='set'){
-    show(`取付け中：${part().id}`,'クレーンで部材を運び、ロボットが仮ボルトで固定します。');
-  }else if(s.mode==='robot_bolt'){
-    show('ロボットが本締め中','水平材・筋交いのボルトを締めます。最後に合いマークで締め忘れを確認します。');
-    const p=paragraph('','detail');p.id='robot-bolt-progress';box.append(p);
-  }else if(s.mode==='swing'){
-    show(`介錯：主柱 ${part().id}`,'吊り荷が左右の端に来たときにロープを引くと、振れが小さくなります。中央で引くと逆効果。');
-    box.append(meter());act('ロープを引く',confirmAction,true);
-  }else if(s.mode==='aim'){
-    show(`建て込み：主柱 ${part().id}`,'点が緑の円に入った瞬間に、主柱を下ろします。外してもやり直せます。');
-    box.append(target());act('主柱を下ろす',confirmAction,true);
-  }else if(s.mode==='check'){
-    show('吊り荷の番号を照合','図面と同じなら許可、違うなら差し戻してください。間違って付けると精算から引かれます。');
-    pair('図面の部材',part().id,'吊り荷',hooked());
-    act('吊り上げを許可',confirmAction,true);act('差し戻す',reject);
-  }else if(s.mode==='torque'){
-    show(`本締め：${group().id}（${s.bolt+1}/2本）`,'針が緑の帯に入ったら止めます。過締めは交換、締め不足は点検で直せます。');
-    box.append(meter());act('トルクを止める',confirmAction,true);
-  }else if(s.mode==='marks'){
-    show('合いマークを点検','マークのない箇所（○）を選んで締め直します。見落としたまま完了することもできます。');
-    const grid=document.createElement('div');grid.className='bolt-list';
-    grid.replaceChildren(...[...s.groups].sort((a,b)=>a.face-b.face).map(g=>{
-      const b=button(`${g.id} ${g.marked?'●':'○'}`,()=>{
-        if(g.marked)return;
-        g.marked=true;s.elapsed+=1.2;render();status(g.id+' を締め直しました');
+  }
+
+  async menu() {
+    this.newSite(true);
+    const {ranks = []} = load();
+    this.show('menu', {best: 'SABCD'.split('').find(r => ranks.includes(r)), count: ranks.length});
+    this.hints = [['Enter', '工事を始める']];
+    for (let t = 0; ; t += this.wall) {
+      this.shot = [[11, 3, 5], 46, 200 + 5 * t, -16];
+      if ((await this.frame()).includes('Enter')) return this.sfx.play('clunk');
+    }
+  }
+
+  async playSite() {
+    this.newSite();
+    this.phase = 'tutorial';
+    await this.tutorial();
+    this.clockOn = true;
+    this.phase = 'found';
+    await this.foundation();
+    this.phase = 'haul';
+    await this.haul();
+    this.phase = 'erect';
+    await this.erect();
+    this.phase = 'bolt';
+    await this.bolting();
+    this.phase = 'marks';
+    await this.marks();
+    this.phase = 'inspect';
+    await this.inspection();
+    await this.result();
+  }
+
+  /** 現場を初期状態に戻す。done なら1段目が完成した姿（タイトル用）。 */
+  newSite(done = false) {
+    const site = this.site = new M.Site(), {view} = this;
+    Object.assign(this, {phase: 'title', clockOn: false, ff: false, fast: false, load: null, calmSince: null, cursor: null, hints: []});
+    this.input.take();
+    this.input.resetView();
+    this.where = new Map(site.parts.map(p => [p.id, done ? 'installed' : 'stock']));
+    for (let k = 0; k < 4; k++) {
+      const c = this.corner(k);
+      view.put(`pit${k}`, c);
+      if (done) { view.hide(`pit${k}`); view.put(`stub${k}`, ...view.stub(k)); } else view.hide(`stub${k}`);
+      view.put(`footing${k}`, c.setZ(done ? 0 : -.4));
+    }
+    for (const p of site.parts) view.put(`m_${p.id}`, ...(done ? view.final(p.id) : view.stock(p.id)));
+    this.parkRobots();
+    this.setHook(view.tower.clone().setZ(view.tip().z - 12));
+    this.placeVehicles(new M.Logistics([]));
+    this.hud.reset();
+  }
+  corner(k) { const [x, y] = M.corner(k); return v3(x, y).add(this.view.tower); }
+  parkRobots() { for (let i = 0; i < 2; i++) this.view.put(`robot${i}`, v3(6.6, 1.6 - i, .3), yawQuat(0)); }
+
+  // ---------------------------------------------------------------- 1フレーム
+  show(mode, mg = {}) { this.mode = mode; this.mg = mg; this.hud.show(this); }
+  toast(text, tone = 'ink', sec = 2) { this.hud.toast(text, tone, sec); }
+
+  async nextFrame() {
+    const now = await new Promise(done => requestAnimationFrame(done));
+    this.wall = clamp((now - this.last) / 1000, 0, .1);
+    this.last = now;
+  }
+  /** 画面だけを1枚進めてキーを返す。現場の時計は動かさない。 */
+  async frame() {
+    await this.nextFrame();
+    this.dt = this.wall;
+    this.draw();
+    return this.input.take();
+  }
+  /** 現場の時計も含めて1フレーム進める。 */
+  async tick() {
+    await this.nextFrame();
+    const keys = [];
+    for (const key of this.input.take()) {
+      if (key === 'Escape') await this.pause();
+      else if (key === 'f') this.toggleSpeed();
+      else if (key === 's' && this.site.working) this.toggleWork();
+      else if (key === 'c') this.input.resetView();
+      else keys.push(key);
+    }
+    this.dt = this.wall * (this.ff && this.fast ? 3 : 1);
+    if (this.clockOn) {
+      for (const msg of this.site.advance(this.dt)) {
+        if (msg[0] === '!') { this.toast(msg.slice(1), 'bad', 3); this.sfx.play('alarm', .6); } else this.toast(msg, 'ink2');
+      }
+      this.updateBundles();
+      const calm = this.site.stopped && this.site.windSpeed < M.STOP_WIND;
+      this.calmSince = calm ? this.calmSince ?? this.site.time : null;
+    }
+    this.draw();
+    return keys;
+  }
+  toggleSpeed() {
+    this.fast = !this.fast;
+    this.toast(this.fast ? '早送り ×3' : '通常の速さ', 'ink2', 1);
+  }
+  toggleWork() {
+    const {site} = this, resume = site.stopped;
+    this.toast(resume ? site.resumeWork() : site.stopWork(), resume ? 'ok' : 'warn', 2.5);
+    this.sfx.play('clunk', .6);
+  }
+  async pause() {
+    const {mode, mg, hints} = this;
+    this.show('pause');
+    this.hints = [['Escape', '続ける'], ['Enter', '工事をやめてタイトルへ']];
+    for (;;) {
+      const keys = await this.frame();
+      if (keys.includes('Escape')) break;
+      if (keys.includes('Enter')) throw new Abort();
+    }
+    this.show(mode, mg);
+    this.hints = hints;
+  }
+
+  draw() {
+    const {view} = this;
+    view.follow(this.shot, this.input.user, this.dt);
+    view.wire(view.tip(), this.hook.clone().add(up(.42)), .03, 'rope');
+    if (this.load) { // 玉掛けワイヤー
+      const p = this.site.part(this.load), c = view.pos(`m_${p.id}`), x = v3(1).applyQuaternion(view.quat(`m_${p.id}`));
+      for (const s of [-.3, .3]) view.wire(this.hook.clone().add(up(-.5)), c.clone().addScaledVector(x, p.length * s), .018, 'sling');
+    }
+    for (const p of this.site.parts) { // 仮控え
+      if (p.kind !== M.LEG || !this.site.guyed.has(p.face) || this.where.get(p.id) !== 'installed') continue;
+      const [x, y] = M.corner(p.face);
+      view.wire(v3(...p.b).add(view.tower), v3(x * 2.1, y * 2.1).add(view.tower), .012, 'guy');
+    }
+    view.mark(this.cursor);
+    this.hud.frame(this);
+    view.render(this.wall, this.hud.inset);
+  }
+
+  // ---------------------------------------------------------------- 待つ・動かす
+  async waitKey(...wanted) {
+    for (;;) for (const key of await this.tick()) if (wanted.includes(key)) return key;
+  }
+  /** dur 秒かけて fn(0→1) を呼ぶ。作業中止のあいだは止まる。 */
+  async anim(dur, fn = () => {}, ff = true) {
+    this.ff = ff;
+    fn(0);
+    for (let u = 0; u < 1;) {
+      await this.tick();
+      if (this.site.stopped) continue;
+      u = Math.min(1, u + this.dt / dur);
+      fn(u);
+    }
+    this.ff = false;
+  }
+  hangHeight(id, q) { return SLING + Math.abs(v3(1).applyQuaternion(q).z) * this.site.part(id).length / 2; }
+  setHook(h) {
+    this.hook = h.clone();
+    this.view.craneTo(h);
+    this.view.put('hook', h);
+  }
+  /** フックの道筋: 巻き上げ → クレーンを中心に旋回 → 巻き下げ。 */
+  path(a, b, u, safe) {
+    const c = this.view.crane0, rise = Math.max(safe - a.z, 0), drop = Math.max(safe - b.z, 0);
+    const aa = Math.atan2(a.y - c.y, a.x - c.x), ab = Math.atan2(b.y - c.y, b.x - c.x);
+    const da = T.MathUtils.euclideanModulo(ab - aa + Math.PI, 2 * Math.PI) - Math.PI;
+    const la = Math.hypot(a.x - c.x, a.y - c.y), lb = Math.hypot(b.x - c.x, b.y - c.y);
+    const slew = Math.abs(da) * (la + lb) / 2 + Math.abs(lb - la) + 1e-6;
+    let s = smooth(u) * (rise + slew + drop);
+    if (s <= rise) return a.clone().add(up(s));
+    s -= rise;
+    const za = Math.max(a.z, safe), zb = Math.max(b.z, safe);
+    if (s <= slew) {
+      const k = s / slew, r = la + (lb - la) * k;
+      return v3(c.x + r * Math.cos(aa + da * k), c.y + r * Math.sin(aa + da * k), za + (zb - za) * k);
+    }
+    return v3(b.x, b.y, zb - (s - slew));
+  }
+  async hookTo(b, dur) {
+    const a = this.hook.clone(), near = Math.hypot(a.x - b.x, a.y - b.y) < .5, safe = Math.max(a.z, b.z) + (near ? 0 : 1);
+    await this.anim(dur, u => this.setHook(this.path(a, b, u, safe)));
+  }
+  async pick(id, dur = 1.5) {
+    const p = this.view.pos(`m_${id}`), q = this.view.quat(`m_${id}`);
+    await this.hookTo(p.add(up(this.hangHeight(id, q))), dur);
+    this.load = id;
+    this.where.set(id, 'crane');
+    this.sfx.play('clunk', .5);
+  }
+  async carry(id, centre, qTo, dur, safe = SAFE_Z) {
+    const {view} = this, name = `m_${id}`, q0 = view.quat(name);
+    const a = view.pos(name).add(up(this.hangHeight(id, q0))), b = centre.clone().add(up(this.hangHeight(id, qTo)));
+    await this.anim(dur, u => {
+      const q = q0.clone().slerp(qTo, smooth((u - .1) / .7)), h = this.path(a, b, u, safe);
+      this.setHook(h);
+      view.put(name, h.clone().add(up(-this.hangHeight(id, q))), q);
+    });
+  }
+  async release() {
+    this.load = null;
+    await this.hookTo(this.hook.clone().add(up(2)), .6);
+  }
+  robotTo(i, world) {
+    const out = world.clone().sub(this.view.tower).setZ(0).normalize().multiplyScalar(.45);
+    this.view.put(`robot${i}`, world.clone().add(out).add(up(.05)), yawQuat(Math.atan2(-out.y, -out.x)));
+  }
+  end(p, i) { return v3(...(i ? p.b : p.a)).add(this.view.tower); }
+  jointWorld(g) { return this.end(this.site.part(g.part), g.end); }
+
+  placeVehicles(lg) {
+    lg.vehicles.forEach((v, i) => { const [x, y, yaw] = lg.pose(v); this.view.put(`agv${i}`, v3(x, y), yawQuat(yaw)); });
+  }
+  updateBundles() {
+    const lg = this.site.logistics;
+    if (!lg) return;
+    this.placeVehicles(lg);
+    for (const kind of M.BUNDLES) {
+      const carrier = lg.vehicles.find(v => v.load === kind && v.state !== 'loading');
+      this.site.parts.filter(p => p.kind === kind).forEach((p, i) => {
+        if (!['stock', 'agv'].includes(this.where.get(p.id))) return;
+        if (carrier) { this.view.put(`m_${p.id}`, ...this.view.onAgv(lg.pose(carrier), i)); this.where.set(p.id, 'agv'); }
+        else if (lg.ready(kind)) { this.view.put(`m_${p.id}`, ...this.view.yard(p.id)); this.where.set(p.id, 'yard'); }
       });
-      b.setAttribute('aria-label',g.id+(g.marked?' マーク済み':' マークなし・締め直す'));
-      if(!g.marked)b.className='missing';return b;
-    }));
-    box.append(grid);act('点検を終えて完了検査へ',confirmAction,true);
-  }else if(s.mode==='inspect'){
-    show('完了検査','検査ロボットが根開き、締付け、剛性と安全の記録など、6項目を確認します。');
-    const table=document.createElement('table');table.setAttribute('aria-label','検査中の結果');
-    for(const [label,value,ok] of s.result.checks)row(table,[label,value,ok?'合格':'要是正']);
-    box.append(table);act('精算へ',confirmAction,true);
-  }else if(s.mode==='result'){
-    show('完了検査・精算','工事の結果に応じて支払額が決まります。');
-    box.append(paragraph(`ランク ${s.result.rank} ／ ${money.format(s.result.total)}`,'result'));
-    const table=document.createElement('table');
-    table.setAttribute('aria-label','検査結果');
-    for(const [label,value,ok] of s.result.checks)row(table,[label,value,ok?'合格':'要是正']);
-    box.append(table);
-    const bill=document.createElement('details'), summary=document.createElement('summary');summary.textContent='精算の内訳';bill.append(summary);
-    const t=document.createElement('table');t.setAttribute('aria-label','支払明細');
-    for(const [key,value] of s.result.money)row(t,[key,money.format(value)]);
-    bill.append(t);box.append(bill);act('もう一度遊ぶ',start,true);
-  }
-  box.append(actions);controlState();meterFrame();
-}
-function row(table,values){
-  const tr=table.insertRow();
-  values.forEach((value,i)=>{
-    if(i===0){const th=document.createElement('th');th.scope='row';th.textContent=value;tr.append(th)}
-    else tr.insertCell().textContent=value;
-  });
-}
-function target(foot=false){const el=document.createElement('div');el.className=foot?'target footing-target':'target';el.setAttribute('aria-hidden','true');el.append(document.createElement('i'),document.createElement('b'));return el}
-function meter(){const el=document.createElement('div');el.className='meter';el.setAttribute('aria-hidden','true');el.append(document.createElement('i'),document.createElement('b'));return el}
-function controlState(){
-  const b=$('wind-stop');b.textContent=s.stopped?'作業再開 [S]':'作業中止 [S]';
-  b.classList.toggle('danger',s.wind>=10);
-  $('speed').setAttribute('aria-pressed',String(s.fast));
-  for(const b of $('content').querySelectorAll('button')){
-    if(work()) b.disabled=s.stopped;
-  }
-}
-function adjust(x,y){
-  if(s.mode!=='foot')return;
-  const f=s.foot[s.i];
-  f[0]=clamp(f[0]+x,-25,25);f[1]=clamp(f[1]+y,-25,25);
-  // Keep a touch/keyboard control focused through repeated adjustments.
-  const values=$('content').querySelectorAll('.pairs strong');
-  values[0].textContent=f[0]+' mm';values[1].textContent=f[1]+' mm';s.badConfirmed=false;meterFrame();
-}
-function order(i){
-  if(s.mode!=='order'||s.order.includes(i))return;
-  s.order.push(i);
-  if(s.order.length===3){s.logistics=new Logistics(s.order);mode('haul');return}render();
-}
-function launchPart(){
-  if(!s.logistics.arrived.includes(part().kind)){mode('material',2);return}
-  if(part().kind===0){s.amp=5+.5*s.wind;s.tries=0;mode('swing',2)}
-  else mode('check',2);
-}
-function installPart(){
-  const p=part();
-  s.placed.add(p.id);
-  if(p.kind!==0&&Math.abs(foundation(s.foot).sides[p.face])>4){
-    s.rework++;s.elapsed+=2.5;status('基礎のずれで孔が合いません。リーマ通しで調整しました。');
-  }
-  if(++s.part<parts.length){launchPart();return}
-  const missing=selectPair(4,24,.3);
-  s.groups=parts.flatMap(p=>p.kind===0?[{id:p.id+' 継手',face:p.face,marked:false}]:
-    (p.kind===1?['左','右']:['下','上']).map(side=>({id:p.id+'-'+side,face:p.face,marked:false})));
-  Object.assign(s,{i:0,bolt:0,torqueOK:true,robotBolt:0,missing});
-  mode('robot_bolt',3);
-}
-function beginErection(){
-  const at=s.elapsed+28+27*Math.random();
-  s.gusts=[{at,peak:12+2*Math.random(),ramp:6,hold:14}];
-  if(Math.random()<.6)s.gusts.push({at:at+45+35*Math.random(),peak:7.5+1.5*Math.random(),ramp:5,hold:8});
-  launchPart();
-}
-function hooked(){
-  const p=part();
-  if(!s.issues.has(s.part))return p.id;
-  return p.kind===1?'H'+((p.face+1)%4+1):p.id.slice(0,-1)+(p.id.endsWith('a')?'b':'a');
-}
-function start(){s=fresh();$('notice').textContent='';render()}
-function reject(){
-  if(s.mode!=='check'||s.stopped)return;
-  s.elapsed+=1.5;
-  status(part().id===hooked()?'図面どおりでした。照合の分だけ時間を使いました。':'差し戻し成功。正しい部材に掛け替えました。');
-  mode('set');
-}
-const swing=()=>Math.sin(s.phase*2*Math.PI/1.7);
-function beginAim(){s.aimPhase=[Math.random()*Math.PI*2,Math.random()*Math.PI*2];mode('aim')}
-const aim=()=>{const a=(16+s.wind)*.8**s.tries,t=s.phase,p=s.aimPhase??[0,0];return [a*Math.sin(2*t+p[0]),.5*a*Math.sin(4*t+2*p[0])+.3*s.wind*Math.sin(.3*t+p[1])]};
-const torque=()=>1.5*((s.phase%TORQUE_PERIOD)/TORQUE_PERIOD);
-function confirmAction(){
-  if(s.stopped)return;
-  switch(s.mode){
-    case 'title':mode('brief');break;
-    case 'brief':mode('foot');break;
-    case 'foot':
-      if(Math.hypot(...s.foot[s.i])>FOUNDATION_TOL&&!s.badConfirmed){
-        s.badConfirmed=true;status('許容5 mmを超えています。再度押すと、この位置で固定します。');break;
-      }
-      s.badConfirmed=false;
-      if(++s.i===4)mode('found_check'); else render();
-      break;
-    case 'found_check':
-      s.foot=s.foot.map(p=>p.map(x=>x+.5*sampleNormal()));
-      mode('pour');break;
-    case 'swing':
-      if(Math.abs(swing())>=.65){s.amp*=.42;status('介錯成功。振れが小さくなりました。');if(s.amp<2.5)beginAim()}
-      else{s.amp*=1.25;status('振れの端で引いてください。')}
-      break;
-    case 'aim':
-      if(Math.hypot(...aim())<=AIM_TOL){mode('set');status('建て込み成功。シノ打込み・仮ボルトへ。')}
-      else{s.tries++;s.rework++;status('孔が合いませんでした。緑の円を狙って再挑戦。')}
-      break;
-    case 'check':
-      if(hooked()!==part().id){s.wrong.add(part().id);status('番号の違う部材を取り付けました。')}
-      mode('set');break;
-    case 'torque':{
-      const v=torque();
-      if(v>1.12){s.replaced++;s.phase=0;status('過締め：ボルトを交換しました。');return}
-      s.torqueOK&&=v>=.88;
-      if(++s.bolt===2){
-        group().marked=s.torqueOK;s.bolt=0;s.torqueOK=true;
-        if(++s.i===4){mode('marks',4);break}
-      }
-      mode('torque');status(v>=.88?'規定内の締付け。':'締付け不足。点検で締め直せます。');break;
     }
-    case 'marks':
-      s.result=settle(s);mode('inspect',5);break;
-    case 'inspect':mode('result',5);break;
+  }
+  /** 脚 k を塔の内側から外へ見る向き。 */
+  inward(k) { const [x, y] = M.corner(k); return deg(Math.atan2(-y, -x)); }
+
+  // ================================================================ 説明
+  async tutorial() {
+    this.hints = [['Enter', '次へ'], ['Escape', '説明をとばす']];
+    let t = 0;
+    for (let page = 0; page < this.hud.pages; page++) {
+      this.show('tutorial', {page});
+      for (;;) {
+        this.shot = [[14, 3, 4], 40, 215 + 4 * (t += this.wall), -18];
+        const keys = await this.frame();
+        if (keys.includes('Escape')) return;
+        if (keys.includes('Enter') || keys.includes(' ')) { this.sfx.play('coin', .4); break; }
+      }
+    }
+  }
+
+  // ================================================================ ① 基礎
+  async foundation() {
+    const {site, view} = this;
+    this.toast('掘削・床付けはロボットが完了。基礎材（主脚材）を据え付けます', 'ink', 3);
+    for (const f of site.footings) {
+      const c = this.corner(f.k), [pos, q] = view.stub(f.k);
+      this.shot = [[c.x, c.y, .4], 9, this.inward(f.k) + 25, -32];
+      this.show('idle');
+      this.hints = [['', '基礎材を吊り込み中…'], ['f', '早送り']];
+      await this.hookTo(pos.clone().add(up(4)), 1.2);
+      await this.anim(1, u => {
+        const h = 3 * (1 - smooth(u));
+        view.put(`stub${f.k}`, pos.clone().add(up(h)), q);
+        this.setHook(pos.clone().add(up(1.2 + h)));
+      });
+      await this.adjustFooting(f);
+      await this.hookTo(pos.clone().add(up(6)), .5);
+    }
+    this.show('found_check', {rep: M.foundationReport(site.errs)});
+    this.shot = [[view.tower.x, view.tower.y, .5], 20, 225, -45];
+    this.hints = [['Enter', '打設へ進む']];
+    await this.waitKey('Enter', ' ');
+    await this.pour();
+  }
+  async adjustFooting(f) {
+    const cmd = [...f.err], mg = {f, shown: [...f.err]};
+    this.show('found', mg);
+    this.hints = [['arrows', '位置を調整（1mm・長押しで速く）'], ['Enter', 'この位置で固定']];
+    let held = 0, confirmed = false;
+    const error = () => Math.hypot(...f.err);
+    for (;;) {
+      const keys = await this.tick();
+      for (const key of keys) if (key in ARROWS) { ARROWS[key].forEach((d, i) => cmd[i] += d); confirmed = false; }
+      const d = [0, 0];
+      for (const key of this.input.held) ARROWS[key]?.forEach((v, i) => d[i] += v);
+      held = d[0] || d[1] ? held + this.dt : 0;
+      if (held > .35) d.forEach((v, i) => cmd[i] += v * 12 * this.dt);
+      for (const i of [0, 1]) {
+        cmd[i] = clamp(cmd[i], -25, 25);
+        f.err[i] += (cmd[i] - f.err[i]) * Math.min(1, this.dt / .25); // ロボットは少し遅れて動く
+        mg.shown[i] = f.err[i] + this.site.normal(.12); // 測定値の細かい揺れ
+      }
+      if (!keys.includes('Enter')) continue;
+      if (error() > M.FOOT_TOL_MM && !confirmed) {
+        confirmed = true;
+        this.sfx.play('buzz', .5);
+        this.toast(`誤差 ${error().toFixed(1)}mm は許容5mmを超えています。もう一度 Enter でそのまま固定`, 'warn', 3);
+        continue;
+      }
+      f.err = cmd;
+      f.locked = true;
+      const e = error();
+      this.sfx.play('clunk', .9);
+      this.toast(`脚${f.k + 1} 固定: 誤差 ${e.toFixed(1)}mm${e <= M.FOOT_GOOD_MM ? '（優）' : e <= M.FOOT_TOL_MM ? '（可）' : '（許容外）'}`,
+        e <= M.FOOT_TOL_MM ? 'ok' : 'bad');
+      return this.show('idle');
+    }
+  }
+  async pour() {
+    const {site, view} = this;
+    this.show('banner', {text: 'コンクリート打設'});
+    this.hints = [['f', '早送り']];
+    for (const f of site.footings) f.err = f.err.map(v => v + site.normal(M.SETTLE_MM)); // 打設で少し動く
+    await this.anim(2, u => { for (let k = 0; k < 4; k++) view.put(`footing${k}`, this.corner(k).setZ(-.4 * (1 - smooth(u)))); });
+    this.clockOn = false; // 養生の待ち時間は工期に入れない
+    this.show('banner', {text: '養生 28日 → 待ち時間はスキップ'});
+    await this.anim(1.6, undefined, false);
+    this.clockOn = true;
+    this.show('banner', {text: '埋戻し'});
+    await this.anim(1);
+    for (let k = 0; k < 4; k++) view.hide(`pit${k}`);
+    const {outside} = M.foundationReport(site.errs);
+    this.toast(`基礎完了: 根開き・対角の許容外 ${outside}箇所`, outside ? 'warn' : 'ok', 3);
+  }
+
+  // ================================================================ ② 運搬
+  async haul() {
+    const order = [], {site} = this;
+    this.shot = [[-6, 7, .5], 26, 290, -38];
+    this.show('order', {order});
+    this.hints = [['', '運ぶ順に選ぶ（1 2 3）'], ['Backspace', 'やり直し']];
+    while (order.length < 3) for (const key of await this.tick()) {
+      const kind = '123'.indexOf(key);
+      if (kind >= 0 && !order.includes(kind)) { order.push(kind); this.sfx.play('coin', .5); }
+      else if (key === 'Backspace') order.length = 0;
+    }
+    await this.anim(.6);
+    const lg = site.logistics = new M.Logistics(order);
+    this.show('idle');
+    this.hints = [['', '自動運転車両が運搬中（一車線の仮設橋ではすれ違い待ち）'], ['f', '早送り']];
+    this.ff = true;
+    while (!lg.arrived.size) {
+      const [x, y] = lg.pose(lg.vehicles[0]);
+      this.shot = [[x, y, .5], 24, 285, -36];
+      await this.tick();
+    }
+    this.ff = false;
+    await this.anim(1);
+  }
+
+  // ================================================================ ③ 組立
+  async erect() {
+    const {site} = this;
+    site.working = true;
+    site.scheduleGusts(site.time);
+    for (const p of site.parts) {
+      await this.awaitMaterial(p);
+      while (site.stopped) await this.tick();
+      await (p.kind === M.LEG ? this.erectLeg(p) : this.erectAuto(p));
+      p.installed = true;
+      for (const g of site.groupsOf(p.id)) g.state = 'temp';
+    }
+  }
+  async awaitMaterial(p) {
+    const {site} = this, lg = site.logistics, name = M.BUNDLE_NAME[p.kind];
+    if (lg.ready(p.kind)) return;
+    this.show('idle');
+    this.hints = [['', `資材待ち: ${name}の到着を待っています`], ['f', '早送り']];
+    this.toast(`資材待ち: ${name}がまだ届いていません`, 'warn', 2.5);
+    this.ff = true;
+    while (!lg.ready(p.kind)) {
+      const t = site.time;
+      await this.tick();
+      site.stats.waitMaterial += site.time - t;
+    }
+    this.ff = false;
+  }
+  towerShot(z = 2.5, dist = 24, az = 215, el = -18) { this.shot = [[this.view.tower.x - 2, this.view.tower.y - 1, z], dist, az, el]; }
+
+  async erectAuto(p) {
+    const {site, sfx} = this, st = site.stats, stop = ['s', '作業中止'], ff = ['f', '早送り'];
+    this.towerShot();
+    this.show('idle');
+    this.hints = [['', `クレーンが ${p.name} を玉掛け中`], stop, ff];
+    await this.pick(p.id);
+    const hooked = site.wrongPlan.has(p.id) ? M.mirrorId(p.id) : p.id;
+    this.show('check', {part: p, hooked});
+    this.hints = [['Enter', '吊り上げ許可'], ['x', '差し戻し（番号が違う）'], stop];
+    sfx.play('chime', .25);
+    const key = await this.waitKey('Enter', 'x');
+    this.show('idle');
+    this.hints = [['', `${p.name} を吊り上げ・取付け中`], stop, ff];
+    if (key === 'x' && hooked !== p.id) {
+      st.wrongCaught++;
+      this.toast(`差し戻し: ${hooked} → 正しい ${p.id} に掛け替えます`, 'ok', 2.5);
+      sfx.play('coin', .6);
+      await this.hookTo(this.hook.clone().add(up(.8)), .6);
+      await this.hookTo(this.hook.clone().add(up(-.8)), .9);
+    } else if (key === 'x') {
+      st.falseRejects++;
+      this.toast('照合し直した結果、図面どおりの部材でした（時間のロス）', 'warn', 2.5);
+      await this.anim(1.5);
+    } else p.wrong = hooked !== p.id;
+    await this.carry(p.id, ...this.view.final(p.id), 3);
+    this.where.set(p.id, 'installed');
+    const misfit = site.misfit(p);
+    if (misfit > M.FIT_MM) {
+      st.reworkHoles++;
+      this.toast(`孔ずれ ${misfit.toFixed(1)}mm（基礎の誤差）: リーマ通しで手戻り`, 'warn', 2.5);
+      sfx.play('buzz', .5);
+      await this.anim(2.5);
+    }
+    for (const i of [0, 1]) this.robotTo(i, this.end(p, i));
+    sfx.play('wrench', .4);
+    await this.anim(.8);
+    await this.release();
+  }
+
+  // -- 要所: 主柱の吊り込み
+  async erectLeg(p) {
+    const {view} = this, name = `m_${p.id}`, c = this.corner(p.face), stop = ['s', '作業中止'];
+    this.show('idle');
+    this.hints = [['', `クレーンが ${p.name} を玉掛け中`], stop, ['f', '早送り']];
+    this.shot = [[2, 3.6, 2], 16, 250, -18];
+    await this.pick(p.id);
+    const [centre, qFinal] = view.final(p.id);
+    this.hints = [['', '吊り起こし・地切り'], stop];
+    await this.carry(p.id, view.pos(name).add(up(1.2 + p.length / 2)), quatAlong(v3(.001, .001, 1.001)), 1.6, 0);
+    await this.swing(p);
+    this.shot = [[c.x, c.y, 1.5], 11, this.inward(p.face) + 30, -15];
+    this.hints = [['', `${p.name} を基礎材の上へ`], stop];
+    await this.carry(p.id, centre.clone().add(up(.35)), qFinal, 2.4);
+    await this.aim(p);
+    await this.anim(.6, u => {
+      const at = centre.clone().add(up(.35 * (1 - u)));
+      view.put(name, at, qFinal);
+      this.setHook(at.add(up(this.hangHeight(p.id, qFinal))));
+    });
+    this.where.set(p.id, 'installed');
+    this.robotTo(0, this.end(p, 0));
+    this.sfx.play('clang', .7);
+    this.toast('シノ打込み → 仮ボルト', 'ok', 1.5);
+    this.sfx.play('wrench', .4);
+    await this.anim(.8);
+    await this.release();
+  }
+
+  /** 介錯: 振れの端でロープを引く。 */
+  async swing(p) {
+    const {site, view, sfx} = this, name = `m_${p.id}`;
+    const mg = {part: p, A: 5 + .5 * site.windSpeed, theta: 0, limit: SWING_LIMIT, done: SWING_DONE};
+    this.show('swing', mg);
+    this.hints = [['Enter', '振れの端で介錯ロープを引く'], ['s', '作業中止']];
+    const hook = this.hook.clone(), q = view.quat(name), h = this.hangHeight(p.id, q);
+    const axis = v3(-(hook.y - view.crane0.y), hook.x - view.crane0.x).normalize();
+    for (let t = 0, cool = 0; ;) {
+      const keys = await this.tick();
+      if (site.stopped) continue;
+      t += this.dt;
+      cool = Math.max(0, cool - this.dt);
+      mg.A += (.35 + .1 * site.windSpeed) * this.dt;
+      if (t > 25) mg.A = Math.max(0, mg.A - 1.5 * this.dt); // 長引いたらロボットが介錯を代わる
+      mg.theta = mg.A * Math.sin(2 * Math.PI * t / SWING_T);
+      if (keys.includes('Enter')) {
+        if (Math.abs(mg.theta) >= .65 * mg.A) { mg.A *= .42; this.toast('介錯OK', 'ok', .8); sfx.play('coin', .4); }
+        else { mg.A *= 1.25; this.toast('逆効果！ 振れの端で引こう', 'warn', 1.2); sfx.play('buzz', .35); }
+      }
+      if (mg.A > SWING_LIMIT && !cool) {
+        site.stats.swingHits++;
+        mg.A = 5;
+        cool = 1;
+        this.toast('吊り荷が接触！（点検・補修）', 'bad');
+        sfx.play('clang', .9);
+      }
+      const done = mg.A < SWING_DONE, r = new T.Quaternion().setFromAxisAngle(axis, done ? 0 : rad(mg.theta));
+      view.put(name, up(-h).applyQuaternion(r).add(hook), r.multiply(q));
+      if (done) { this.toast('振れ止まり', 'ok', 1); return this.show('idle'); }
+    }
+  }
+
+  /** 建て込み: 主柱の足元が孔に合った瞬間に下ろす。 */
+  async aim(p) {
+    const {site, sfx} = this, mg = {part: p, off: [0, 0], capture: AIM_CAPTURE_MM};
+    const ph = [site.uniform(0, 6.28), site.uniform(0, 6.28)];
+    this.show('aim', mg);
+    this.hints = [['Enter', '孔が合った瞬間に下ろす（緑の円の中）'], ['s', '作業中止']];
+    for (let t = 0, tries = 0; ;) {
+      const keys = await this.tick();
+      if (site.stopped) continue;
+      const v = site.windSpeed, amp = (16 + v) * .8 ** tries; // 外すたびに少し揺れが収まる
+      t += this.dt;
+      mg.off = [amp * Math.sin(2 * t + ph[0]), .5 * amp * Math.sin(4 * t + 2 * ph[0]) + .3 * v * Math.sin(.3 * t + ph[1])];
+      if (!keys.includes('Enter')) continue;
+      const d = Math.hypot(...mg.off);
+      if (d <= AIM_CAPTURE_MM) { sfx.play('clang', .8); return this.show('idle'); }
+      tries++;
+      site.stats.reworkHoles++;
+      this.toast(`孔が合わない（${d.toFixed(0)}mm）── 吊り直し`, 'warn', 1.5);
+      sfx.play('buzz', .5);
+    }
+  }
+
+  // ================================================================ ④ 本締め
+  async bolting() {
+    const {site} = this;
+    this.towerShot(2.5, 18, 230, -14);
+    this.show('idle');
+    this.hints = [['', 'ロボットが水平材・筋交いを本締め中'], ['s', '作業中止'], ['f', '早送り']];
+    for (const [i, g] of site.bolts.filter(g => !g.byPlayer).entries()) {
+      while (site.stopped) await this.tick();
+      this.robotTo(i % 2, this.jointWorld(g));
+      this.sfx.play('wrench', .25);
+      await this.anim(.3);
+      g.state = site.skipPlan.has(g.id) ? 'skipped' : 'tight';
+    }
+    this.toast('ロボット: 本締め完了と報告（合いマーク済み）', 'ink', 2.5);
+    for (const g of site.bolts.filter(g => g.byPlayer)) await this.torque(g);
+  }
+  async torque(g) {
+    const {site, sfx} = this, p = site.part(g.part), at = this.end(p, 0);
+    this.shot = [[at.x, at.y, .7], 5.5, this.inward(p.face) + 20, -12];
+    this.robotTo(0, this.jointWorld(g));
+    let ok = true;
+    for (let bolt = 0; bolt < g.bolts;) {
+      const mg = {group: g, bolt, val: 0};
+      this.show('torque', mg);
+      this.hints = [['Enter', 'メーターが緑の帯に入った瞬間に止める'], ['s', '作業中止']];
+      for (let t = 0; ;) {
+        const keys = await this.tick();
+        if (site.stopped) continue;
+        t += this.dt;
+        mg.val = 1.5 * (t % TORQUE_P) / TORQUE_P;
+        if (keys.includes('Enter')) break;
+      }
+      const pct = `${(mg.val * 100).toFixed(0)}%`;
+      if (mg.val > 1 + M.TORQUE_BAND) {
+        site.stats.boltsReplaced++;
+        this.toast(`過締め ${pct} ── ボルトを交換してやり直し`, 'bad');
+        sfx.play('buzz', .6);
+        await this.anim(1.5);
+        continue;
+      }
+      const good = mg.val >= 1 - M.TORQUE_BAND;
+      ok &&= good;
+      sfx.play('wrench', .6);
+      this.toast(`ボルト${++bolt}: ${pct}${good ? '' : '（締付不足）'}`, good ? 'ok' : 'warn', 1.2);
+      await this.anim(.3);
+    }
+    g.state = ok ? 'tight' : 'under';
+    this.show('idle');
+  }
+
+  // ================================================================ ⑤ 合いマーク点検
+  async marks() {
+    const {site} = this;
+    const cols = [1, 2, 3, 4].map(k => [`P${k} 継手`, `H${k}-左`, `H${k}-右`, `D${k}-a-下`, `D${k}-a-上`, `D${k}-b-下`, `D${k}-b-上`]
+      .map(id => site.bolts.find(g => g.id === id)));
+    const mg = {cols, c: 0, r: 0};
+    this.towerShot(2.5, 17, 225, -12);
+    const open = () => {
+      this.show('marks', mg);
+      this.hints = [['arrows', 'ボルトを選ぶ'], ['Enter', 'マークのないボルトを締め直す'], [' ', '点検を終えて完了検査へ']];
+    };
+    open();
+    for (;;) {
+      const keys = await this.tick();
+      this.cursor = this.jointWorld(cols[mg.c][mg.r]);
+      for (const key of keys) {
+        if (key in ARROWS) {
+          mg.c = (mg.c + ARROWS[key][0] + 4) % 4;
+          mg.r = (mg.r - ARROWS[key][1] + 7) % 7;
+        } else if (key === 'Enter') { await this.fixMark(cols[mg.c][mg.r]); open(); }
+        else if (key === ' ') { this.cursor = null; return; }
+      }
+    }
+  }
+  async fixMark(g) {
+    this.cursor = this.jointWorld(g);
+    if (M.marked(g)) {
+      this.toast(`${g.id}: 合いマークあり（問題なし）`, 'ink2', 1);
+      return this.anim(.4);
+    }
+    this.robotTo(1, this.jointWorld(g));
+    this.sfx.play('wrench', .6);
+    await this.anim(1.2);
+    g.state = 'tight';
+    this.site.stats.marksFixed++;
+    this.toast(`${g.id}: 締め直して合いマーク`, 'ok', 1.2);
+  }
+
+  // ================================================================ ⑥ 完了検査・精算
+  async inspection() {
+    const {site, view} = this;
+    site.working = site.stopped = this.clockOn = false;
+    site.stats.elapsed = site.time;
+    this.parkRobots();
+    const rows = site.inspect(), mg = {rows, shown: 0};
+    this.show('inspect', mg);
+    this.hints = [['', '検査ロボットが測定中…']];
+    for (let t = 0; mg.shown < rows.length;) {
+      this.shot = [[view.tower.x, view.tower.y, 3], 22, 200 + 8 * t, -15];
+      await this.tick();
+      t += this.dt;
+      if (Math.floor(t / .6) > mg.shown) this.sfx.play(rows[mg.shown++][2] ? 'coin' : 'buzz', .5);
+    }
+    this.hints = [['Enter', '精算へ']];
+    await this.waitKey('Enter', ' ');
+  }
+  async result() {
+    const bill = M.settle(this.site.stats), reveal = .4 + .3 * bill.lines.length, mg = {...bill, reveal, t: 0, shown: 0};
+    save({ranks: [...(load().ranks ?? []), bill.rank].slice(-200)});
+    this.show('result', mg);
+    this.hints = [['Enter', 'タイトルへ']];
+    this.sfx.play('chime', .5);
+    for (let stamped = false; ;) {
+      const keys = await this.frame();
+      mg.t += this.wall;
+      this.shot[2] += 5 * this.wall;
+      if (keys.some(k => ['Enter', ' ', 'Escape'].includes(k))) {
+        if (mg.t >= reveal + 1.2) return;
+        mg.t = reveal + 1.2;
+      }
+      const n = Math.min(bill.lines.length, Math.floor(Math.max(0, mg.t - .4) / .3) + 1);
+      if (n > mg.shown) { mg.shown = n; this.sfx.play('coin', .4); }
+      if (!stamped && mg.t > reveal + .9) { stamped = true; this.sfx.play('clunk', .9); }
+    }
   }
 }
-function stop(){
-  if(!work())return;
-  if(s.stopped){if(s.wind>=10){status('まだ強風です。10 m/s未満になるまで待機。');return}s.stopped=false}
-  else {s.stopped=true;for(const p of parts.slice(0,4))if(s.placed.has(p.id))s.guys.add(p.id)}
-  status(s.stopped?'作業を中止しました。主柱に仮控えを張ります。':'風が収まりました。作業を再開。');controlState();
-}
-const accelerate=()=>{if(canAccelerate()){s.fast=!s.fast;controlState()}};
-$('wind-stop').onclick=stop;
-$('speed').onclick=accelerate;
-$('camera-left').onclick=()=>angle-=.3;
-$('camera-right').onclick=()=>angle+=.3;
-document.addEventListener('keydown',e=>{
-  if(e.altKey||e.ctrlKey||e.metaKey||e.repeat)return;
-  if(e.key==='Enter'&&document.activeElement?.tagName==='BUTTON')return;
-  if(s.mode==='foot'&&e.key.startsWith('Arrow')){
-    const map={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]};
-    if(map[e.key]){e.preventDefault();adjust(...map[e.key])}
-  }
-  if(e.key==='Enter'){e.preventDefault();confirmAction()}
-  if(e.key.toLowerCase()==='s')stop();
-  if(e.key.toLowerCase()==='x')reject();
-  if(s.mode==='order'&&/^[123]$/.test(e.key))order(Number(e.key)-1);
-  if(s.mode==='order'&&e.key==='Backspace'&&s.order.length){e.preventDefault();s.order=[];render()}
-  if(e.key.toLowerCase()==='f'&&canAccelerate()){e.preventDefault();accelerate()}
-  if(e.key===' '&&s.mode==='marks'&&document.activeElement?.tagName!=='BUTTON'){e.preventDefault();confirmAction()}
+
+// ---------------------------------------------------------------- 起動
+const canvas = document.getElementById('scene');
+const input = new Input(canvas), sfx = new Sfx(load().muted ?? false);
+const hud = new Hud(document.getElementById('stage'), {
+  phases: PHASES,
+  press: key => input.press(key),
+  hold: (key, on) => on ? input.held.add(key) : input.held.delete(key),
+  muted: () => sfx.muted,
+  mute() { sfx.muted = !sfx.muted; save({muted: sfx.muted}); }
 });
-function tick(dt){
-  if(!active()||s.mode==='brief'||s.mode==='inspect')return;
-  const advance=dt*(canAccelerate()&&s.fast?4:1);
-  if(s.mode!=='cure')s.elapsed+=advance;
-  if(!s.stopped)s.phase+=advance;
-  const p=s.windPhase,t=s.elapsed;
-  s.wind=4+.9*Math.sin(.21*t+p[0])+.5*Math.sin(.67*t+p[1])+.25*Math.sin(1.9*t+p[2]);
-  for(const {at,peak,ramp,hold} of s.gusts){
-    const e=t-at;
-    if(e>=0&&e<=2*ramp+hold)s.wind+=smooth(Math.min(1,e/ramp,(2*ramp+hold-e)/ramp))*(peak-4);
-  }
-  if(s.wind<10){s.counted=false;s.deformCounted=false;s.exposure=0}
-  else if(work()&&!s.stopped){
-    s.exposure+=advance;
-    if(!s.counted&&s.exposure>3){
-      s.counted=true;s.violations++;
-      status('強風の中で作業を継続：安全違反。作業を中止してください。');
-    }
-    if(s.exposure>3&&!s.deformCounted&&deflection(s.placed,s.guys,s.wind)>5){
-      s.deformCounted=true;s.deformed++;status('主柱が強風で揺れました。仮控えを張ってください。');
-    }
-  }
-  if(s.mode==='pour'&&s.phase>=2){s.fast=false;mode('cure')}
-  if(s.mode==='cure'&&s.phase>=1.6)mode('backfill');
-  if(s.mode==='backfill'&&s.phase>=1){s.fast=false;mode('order',1)}
-  if(s.logistics&&!s.logistics.done)s.logistics.advance(advance);
-  if(s.mode==='haul'||s.mode==='material'){
-    const arrived=s.logistics.arrived.map(i=>bundles[i]);
-    $('haul-status').textContent=(arrived.length?'到着：'+arrived.join('・'):'搬入中')+(s.logistics.vehicles.some(v=>v.waiting)?' ／ AGV待機あり':'');
-    if(s.mode==='haul'&&arrived.length){s.fast=false;beginErection()}
-    else if(s.mode==='material'&&s.logistics.arrived.includes(part().kind)){s.fast=false;launchPart()}
-  }
-  if(s.mode==='swing'&&!s.stopped){
-    s.amp=Math.max(0,s.amp+advance*(.35+.10*s.wind-(s.phase>25?1.5:0)));
-    if(s.amp>14){s.hits++;s.amp=5;status('吊り荷が接触。補修費が発生しました。')}
-    if(s.amp<2.5)beginAim();
-  }
-  if(s.mode==='set'&&s.phase>=(part().kind===0?1.4:3.8)){s.fast=false;installPart()}
-  if(s.mode==='robot_bolt'){
-    const count=Math.min(24,Math.floor(s.phase/.3));
-    while(s.robotBolt<count){const i=4+s.robotBolt++;s.groups[i].marked=!s.missing.has(i)}
-    $('robot-bolt-progress').textContent=`${count} / 24 箇所`;
-    if(count===24){s.fast=false;mode('torque')}
-  }
-}
-function meterFrame(){
-  const cursor=$('content').querySelector('.meter b'), band=$('content').querySelector('.meter i');
-  if(cursor){
-    if(s.mode==='torque'){cursor.style.left=torque()/1.5*100+'%';band.style.left=.88/1.5*100+'%';band.style.width=.24/1.5*100+'%'}
-    else{cursor.style.left=50+swing()*45+'%';band.style.width='100%';band.style.background='linear-gradient(90deg,#88aa52 20.75%,transparent 20.75%,transparent 79.25%,#88aa52 79.25%)'}
-  }
-  const targetEl=$('content').querySelector('.target');
-  if(targetEl){const p=s.mode==='foot'?s.foot[s.i]:aim();
-    const foot=s.mode==='foot', good=foot?footingGreen(p):Math.hypot(...p)<=AIM_TOL;
-    targetEl.dataset.aligned=String(good);
-    if(foot)$('foot-grade').textContent=good?'優（2 mm以内）':Math.hypot(...p)<=FOUNDATION_TOL?'可（5 mm以内）':'許容外（5 mm超）';
-    const scale=foot?2.5:2;
-    targetEl.querySelector('b').style.transform=`translate(calc(-50% + ${p[0]*scale}px),calc(-50% + ${p[1]*scale}px))`;
-  }
-}
-function frame(now){
-  const dt=Math.min(.1,(now-prev)/1000);prev=now;tick(dt);meterFrame();view.draw(s,parts,angle,swing,aim);
-  const t=Math.floor(s.elapsed);
-  $('clock').textContent=`${String(Math.floor(t/60)).padStart(2,'0')}:${String(t%60).padStart(2,'0')} / 07:00`;
-  $('wind').textContent=`風速 ${s.wind.toFixed(1)} m/s${s.stopped?'・作業中止':''}`;
-  $('wind').classList.toggle('danger',s.wind>=10);
-  $('wind-stop').classList.toggle('danger',s.wind>=10);
-  $('progress').textContent=`部材 ${s.placed.size} / ${parts.length}`;
-  if(noticeUntil&&now>noticeUntil){noticeUntil=0;$('notice').textContent=''}
-  requestAnimationFrame(frame);
-}
-s=fresh();
-const loading=$('content');
-loading.append(paragraph('PC版と同じ3D現場を読み込んでいます…','detail'));
-try{
-  view=await loadSiteView($('scene'));
-  render();requestAnimationFrame(frame);
-}catch(e){
+for (const type of ['pointerdown', 'keydown']) addEventListener(type, () => sfx.unlock(), {capture: true});
+addEventListener('keydown', e => { if (e.key.toLowerCase() === 'm' && !e.repeat && !e.ctrlKey && !e.metaKey) hud.toggleMute(); });
+try {
+  await new SiteGame(await loadSiteView(canvas), hud, input, sfx).run();
+} catch (e) {
   console.error(e);
-  loading.replaceChildren(paragraph('3D現場を起動できませんでした。WebGL 2が使えるブラウザで再読み込みしてください。','detail'));
-  loading.append(button('もう一度読み込む',()=>location.reload(),true));
+  hud.fail();
 }
