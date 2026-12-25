@@ -30,6 +30,10 @@ npm run dev
 
 `npm run build` が出力する `web/dist/` を静的ホストへ置けば公開できます。遊ぶ人にインストール、ユーザー登録、ゲーム用サーバー、外部APIは不要です。WebGL 2とgzipのストリーミング展開に対応するブラウザが必要です。`site.scene.gz` は、サーバーが `Content-Encoding: gzip` を付けても付けなくても読めます。Chrome、Firefox、Safariの古い版やWebGLが無効な環境では起動できません。
 
+### 公開ページの自動更新
+
+公開ページは https://susumutomita.github.io/tower-robotics/ です（`susumutomita/tower-robotics` の `gh-pages` ブランチ）。このフォークの `main` か `feat/tower-contract-web` で `web/` が変わると、`.github/workflows/publish-web.yml` がテストとブラウザ通しテストを行い、通ったときだけ公開ページを更新します。ほかのリポジトリでは動きません。別の場所で公開する場合は、ワークフローの `if:` のリポジトリ名を変え、GitHub Pages の公開元を `gh-pages` ブランチにします。
+
 ## 更新・検証
 
 - `npm test`: 部材、基礎検査、搬入、強風、精算のテスト。PC版を同じ条件で動かした結果（完了検査、精算、AGVの位置と到着時刻、風速）との一致も確かめます。比較データを更新する場合はルートから `PYTHONPATH=. .venv/bin/python web/native_parity.py > web/native-parity.json` を実行します。
