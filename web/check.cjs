@@ -34,6 +34,7 @@ async function playUntil({until, touch, frames, careful}) {
   const $ = s => document.querySelector(s), stage = $('#stage'), log = window.playLog ??= {modes: [], stopped: 0, resumed: 0, rejected: 0, fixed: 0, hidden: []};
   const tap = el => {
     if (!el) throw new Error(`操作ボタンが見つからない: ${stage.dataset.mode}`);
+    el.scrollIntoView({block: 'nearest'}); // 送れば見える位置なら、指で送ったとみなす
     const r = el.getBoundingClientRect(), hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
     if (!el.contains(hit)) log.hidden.push(`${stage.dataset.mode}: ${el.textContent}`);
     for (const type of ['pointerdown', 'pointerup']) el.dispatchEvent(new PointerEvent(type, {bubbles: true}));
@@ -107,9 +108,8 @@ async function open(browser, name, options, seed, url = origin) {
   return {page, snap, boot, reach, close, mode: () => page.evaluate(() => document.querySelector('#stage').dataset.mode)};
 }
 
-async function fullRun(browser, touch) {
-  const name = touch ? 'mobile' : 'desktop';
-  const options = touch ? {viewport: {width: 390, height: 844}, hasTouch: true, isMobile: true} : {viewport: {width: 1280, height: 720}};
+async function fullRun(browser, name, width, height, touch = true) {
+  const options = {viewport: {width, height}, hasTouch: touch, isMobile: touch};
   const t = await open(browser, name, options, 1234567), {page, snap} = t;
   await t.boot();
   const go = (until, frames = 2500) => page.evaluate(playUntil, {until, touch, frames, careful: true}).then(ok => assert(ok, `${name}: ${until} に着かない`));
@@ -126,6 +126,17 @@ async function fullRun(browser, touch) {
       return r.width && (r.left < -1 || r.right > innerWidth + 1 || r.top < -1 || r.bottom > innerHeight + 1);
     }).map(e => e.id));
     assert.deepEqual(overflow, [], `${name} ${mode}: 画面からはみ出し`);
+    const covered = await page.evaluate(() => {
+      const panel = document.querySelector('#panel:not([hidden])')?.getBoundingClientRect(), hints = document.querySelector('#hints').getBoundingClientRect();
+      return panel && hints.height ? Math.round(panel.bottom - hints.top) : 0;
+    });
+    assert(covered <= 0, `${name} ${mode}: パネルが操作欄に ${covered}px 重なる`);
+    if (mode === 'marks') assert(await page.locator('.bolt').last().evaluate(e => {
+      e.scrollIntoView({block: 'nearest'});
+      const r = e.getBoundingClientRect(), ok = e.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+      e.closest('#panel').scrollTop = 0;
+      return ok;
+    }), `${name}: 最後のボルトまで送って押せる`);
   }
   const log = await page.evaluate(() => window.playLog);
   assert(log.stopped > 0 && log.resumed > 0, '強風で作業中止・再開');
@@ -227,8 +238,14 @@ async function sloppyRun(browser) {
   await t.snap('result');
   const bill = await t.page.locator('table[aria-label=支払明細]').innerText();
   for (const word of ['基礎の是正', '取付間違い', '締め忘れ', '強風']) assert(bill.includes(word), `${word}: ${bill}`);
+  // 明細が長くても、横向きのスマホで支払額が見えていること
+  await t.page.setViewportSize({width: 640, height: 360});
+  await t.page.evaluate(() => pulse(3));
+  await t.snap('result-landscape');
+  const [total, hints] = await Promise.all(['.bill tfoot td', '#hints'].map(s => t.page.locator(s).boundingBox()));
+  assert(total.y >= 0 && total.y + total.height <= hints.y, `支払額が隠れる: ${JSON.stringify({total, hints})}`);
   await t.close();
-  console.log('sloppy: 失敗が精算に反映 OK');
+  console.log('sloppy: 失敗が精算に反映、横向きでも支払額が見える OK');
 }
 
 /** 横向きの小型画面で、最後のボルトと控除後の支払額を読める。 */
@@ -339,7 +356,7 @@ async function controls(browser) {
   const args = process.env.TOWER_SOFTWARE_GL ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : [];
   const browser = await chromium.launch({executablePath: process.env.TOWER_CHROMIUM || undefined, headless: true, args});
   try {
-    const results = await Promise.allSettled(process.env.TOWER_LANDSCAPE_ONLY ? [landscapeRun(browser)] : process.env.TOWER_SHORT_PHONE_ONLY ? [shortPhoneWind(browser)] : [fullRun(browser, false), fullRun(browser, true), sloppyRun(browser), controls(browser), shortPhoneWind(browser), landscapeRun(browser)]);
+    const results = await Promise.allSettled(process.env.TOWER_LANDSCAPE_ONLY ? [landscapeRun(browser)] : process.env.TOWER_SHORT_PHONE_ONLY ? [shortPhoneWind(browser)] : [fullRun(browser, 'desktop', 1280, 720, false), fullRun(browser, 'mobile', 390, 844), fullRun(browser, 'mobile-landscape', 640, 360), sloppyRun(browser), controls(browser), shortPhoneWind(browser), landscapeRun(browser)]);
     for (const r of results) if (r.status === 'rejected') { console.error(r.reason); process.exitCode = 1; }
   } finally { await browser.close(); }
 })();

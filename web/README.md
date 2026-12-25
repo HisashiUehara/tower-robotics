@@ -37,8 +37,8 @@ npm run dev
 ## 更新・検証
 
 - `npm test`: 部材、基礎検査、搬入、強風、精算のテスト。PC版を同じ条件で動かした結果（完了検査、精算、AGVの位置と到着時刻、風速）との一致も確かめます。比較データを更新する場合はルートから `PYTHONPATH=. .venv/bin/python web/native_parity.py > web/native-parity.json` を実行します。
-- ブラウザ通しテスト: `npx playwright-core install chromium` のあと、`npm run build && npm run preview` で配信し、別のターミナルで `npm run test:browser` を実行。デスクトップのキーボード・マウスとスマホ幅のタッチ操作で最後まで遊び、失敗が精算に響くこと、視点操作と一時停止も確認します。`TOWER_URL` で対象URLを変更できます。
+- ブラウザ通しテスト: `npx playwright-core install chromium` のあと、`npm run build && npm run preview` で配信し、別のターミナルで `npm run test:browser` を実行。デスクトップのキーボード・マウスと、スマホの縦向き・横向きのタッチ操作で最後まで遊び、失敗が精算に響くこと、視点操作と一時停止も確認します。`TOWER_URL` で対象URLを変更できます。
 - `PYTHONPATH=. .venv/bin/python web/export_site.py`: PC版のシーン・部材を変更した際に、ルートから `site.scene.gz` と `design.mjs` を再生成。アセットを書き出すときにだけPythonとMuJoCoが必要です。
 - 重い端末では、影の細かさ・更新間隔、解像度の順に自動で下げます。
-- 乱数の列は PC版と異なるので、同じ操作でも同じ現場にはなりません。また、ブラウザ版は `towersim/site/scene.py` に書かれた太陽の向きと影を描くため、PC版より明るく見えます（PC版は `mj_camlight` を呼んでおらず、太陽光が反映されていません）。
+- 乱数の列は PC版と異なるので、同じ操作でも同じ現場にはなりません。
 - ゲーム専用の簡略モデルであり、実際の工事や安全判断には使えません。

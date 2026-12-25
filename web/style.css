@@ -36,7 +36,7 @@ kbd { font-family: inherit; font-size: .92em; font-weight: 700; line-height: 1; 
 #top, #left { display: none; }
 .playing #top { display: flex; } .playing #left { display: block; }
 #top { position: absolute; inset: calc(var(--u) * 12) calc(var(--u) * 16) auto; height: calc(var(--u) * 52); min-height: 38px;
-  padding: 0 calc(var(--u) * 240) 0 calc(var(--u) * 18); align-items: center; gap: calc(var(--u) * 28); font-size: var(--b); white-space: nowrap; }
+  padding: 0 max(172px, calc(var(--u) * 240)) 0 calc(var(--u) * 18); align-items: center; gap: calc(var(--u) * 28); font-size: var(--b); white-space: nowrap; }
 #phase { flex: 1; font-size: inherit; }
 #phase::before { content: "基礎＋1段目 ── "; color: var(--ink2); }
 #fast { color: var(--gold); }
@@ -170,13 +170,13 @@ th { font-weight: 500; text-align: left; color: var(--ink2); padding: .34em .6em
 @media (orientation: landscape) and (max-height: 540px) {
   #stage:is([data-mode=marks], [data-mode=result]) #dock {
     position: absolute;
-    inset: calc(var(--u) * 76) max(12px, env(safe-area-inset-right)) max(9px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+    inset: 50px max(8px, env(safe-area-inset-right)) max(6px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
     display: grid;
     grid-template-rows: auto minmax(0, 1fr) auto;
     gap: 8px;
     pointer-events: none;
   }
-  #stage[data-mode=result] #dock { inset-block-start: calc(var(--u) * 18); }
+  #stage[data-mode=result] #dock { inset-block-start: 6px; }
   #stage:is([data-mode=marks], [data-mode=result]) #dock > * { pointer-events: auto; }
   [data-mode=marks] #alert {
     position: static; transform: none; grid-row: 1; justify-self: end;
@@ -193,3 +193,29 @@ th { font-weight: 500; text-align: left; color: var(--ink2); padding: .34em .6em
 @media (orientation: landscape) and (max-height: 540px) and (pointer: coarse) {
   [data-mode=marks] #hints :is(.pad, button[data-key="Enter"]) { display: none; }
 }
+
+/* ほかの工程も、上の帯・現場の状況・操作の帯に重ならない所へパネルを収める。 */
+@media (orientation: landscape) and (max-height: 540px) {
+  :root { --side: min(284px, 44vw); --info: 196px; --l: max(8px, env(safe-area-inset-left)); --r: max(8px, env(safe-area-inset-right)); --b0: max(6px, env(safe-area-inset-bottom)); }
+  #top { inset: 6px var(--r) auto var(--l); height: 38px; padding: 0 142px 0 12px; gap: 14px; font-size: 14px; } #phase::before { content: none; } #wind { min-width: 0; } #windbox .bar { width: 60px; }
+  #corner { right: calc(var(--r) + 5px); top: 10px; gap: 6px; } #corner kbd { display: none; }
+  #left { left: var(--l); top: 50px; width: var(--info); padding: 6px 10px; } #steps { display: none; } #deflection { font-size: 11px; white-space: nowrap; }
+  #toasts { top: 164px; left: var(--l); right: calc(var(--side) + var(--r) + 8px); } #toasts p { font-size: 14px; }
+  :is([data-mode=order], [data-mode=check], [data-mode=inspect], [data-mode=marks]) #toasts { right: auto; width: var(--info); }
+  #hints { inset: auto var(--r) var(--b0) var(--l); min-height: 52px; padding: 3px 8px; gap: 8px; flex-wrap: nowrap; } #hints p { min-width: 0; } #hints .pad span { display: none; }
+  #hints button { white-space: nowrap; border-color: var(--edge); background: rgb(255 255 255 / .08); } #hints .arrow { background: var(--ink); }
+  #hints .primary { padding: 0 1.4em; font-weight: 700; color: #101622; background: var(--gold); }
+  #alert { bottom: calc(var(--b0) + 58px); left: 50%; min-height: 44px; font-size: 17px; }
+  .panel:not(.title, .banner) { top: 50px; max-height: calc(100dvh - 110px - var(--b0)); padding: 8px 14px; overflow: auto; overscroll-behavior: contain; touch-action: pan-y; }
+  .side { right: var(--r); width: var(--side); } .side h2 { font-size: 14px; } .side .note { font-size: 11px; } .side table { margin: 0; font-size: 12px; } .side table :is(th, td) { padding-block: .28em; } .panel .big { font-size: 18px; line-height: 1.3; }
+  .gauge { width: auto; max-width: 100%; height: clamp(90px, calc(100dvh - 236px), 220px); margin: 4px auto; }
+  :is([data-mode=order], [data-mode=check], [data-mode=inspect]) .center { left: calc(var(--l) + var(--info) + 8px); right: var(--r); width: auto; transform: none; min-height: 0; } .center table { font-size: 12px; } .center table :is(th, td), .center table td { padding-block: .32em; }
+  .choice { min-height: 40px; } [data-mode=tutorial] .wide { top: 8px; max-height: calc(100dvh - 74px); min-height: 0; transform: translateX(-50%); } .wide p { font-size: 14px; line-height: 1.6; }
+  .title { left: calc(var(--l) + 12px); top: 8px; } .title h1 { font-size: 40px; } .title .sub { margin-bottom: .6em; } .menu { padding: .6em 1.2em; } .title .best, .title .note { margin-top: .5em; }
+  .marks { width: calc(100% - var(--info) - 8px); } .faces { gap: 5px; } .bolt { height: 38px; margin-top: 4px; padding: 0 .5em; }
+  .panel.marks { padding-bottom: 26px; mask-image: linear-gradient(#000 calc(100% - 26px), transparent); } /* 下に続きがあることを見せる */
+  .panel.result { width: 100%; padding: 0 12px; } .result h2 { font-size: 24px; } .result .sub { font-size: 15px; } .stamp { font-size: 96px; }
+  .bill { grid-template-columns: minmax(0, 2.4fr) 1fr; align-items: start; margin: .2em 0 .5em; } .bill table { margin: 0; font-size: 13px; } .bill :is(th, td) { padding-block: .2em; }
+  .bill tfoot :is(th, td) { position: sticky; bottom: 0; background: #141a24; } /* 明細が長くても支払額は見せておく */
+}
+@media (orientation: landscape) and (max-height: 540px) and (pointer: coarse) { #hints kbd { display: none; } }
