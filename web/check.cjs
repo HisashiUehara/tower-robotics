@@ -1,90 +1,209 @@
-const assert=require('node:assert/strict');
-const origin=process.env.TOWER_URL||'http://127.0.0.1:4173';
-const {chromium}=require(process.env.TOWER_PLAYWRIGHT||'playwright-core');
-(async()=>{
- const browser=await chromium.launch({executablePath:process.env.TOWER_CHROMIUM||undefined,headless:true,args:process.env.TOWER_SOFTWARE_GL?['--use-angle=swiftshader','--enable-unsafe-swiftshader']:[]});
- try{
- for(const touch of [false,true]){
-  const page=await browser.newPage({viewport:touch?{width:390,height:844}:{width:1440,height:1000},hasTouch:touch,isMobile:touch});
-  page.setDefaultTimeout(12000);const errors=[];const external=[];page.on('request',r=>{if(!r.url().startsWith(origin)&&!r.url().startsWith('data:'))external.push(r.url())});page.on('pageerror',e=>errors.push(String(e)));page.on('console',e=>{if(e.type()==='error')errors.push(e.text())});
-  await page.addInitScript(()=>{
-   const rand = (()=>{let x=1234567;return ()=>((x=(Math.imul(x,1664525)+1013904223)|0)>>>0)/4294967296})();
-   Math.random=rand;
-   const pending=new Map();let id=0,t=0;
-   window.requestAnimationFrame=cb=>{pending.set(++id,cb);return id;};
-   window.cancelAnimationFrame=i=>pending.delete(i);
-   window.pulse=n=>{t=Math.max(t,performance.now());for(let i=0;i<n;i++){t+=100;const c=[...pending.values()];pending.clear();for(const cb of c)cb(t)}};
-  });
-  await page.goto(origin);await page.getByRole('button',{name:'工事を始める'}).waitFor({timeout:25000});
-  const pulse=n=>page.evaluate(n=>window.pulse(n),n);
-  const click=async name=>{const loc=page.getByRole('button',{name,exact:true});return touch?loc.tap():loc.click()};
-  const snap=async name=>{if(process.env.TOWER_SCREENSHOTS)await page.screenshot({path:`${process.env.TOWER_SCREENSHOTS}/${name}.png`})};
-  const heading=()=>page.locator('#title').innerText();
-  await pulse(12);
-  const nonblank=await page.locator('canvas').evaluate(c=>{const gl=c.getContext('webgl2');return !!gl&&!gl.isContextLost()&&c.width>200});
-  assert(nonblank,'WebGL canvas initialized');
-  await snap(touch?'tower-3d-mobile':'tower-3d-desktop');
-  await click('工事を始める');await click('基礎の据付へ');await pulse(12);
-  if(!touch)await snap('tower-3d-foundation');
-  for(let i=0;i<4;i++){
-   const offsets=async()=>await page.locator('.pairs strong').allTextContents().then(vals=>vals.map(parseFloat));
-   let [x,y]=await offsets();
-   const adjust=async(btn,key,n)=>{
-    for(let j=0;j<n;j++)touch?await click(btn):await page.keyboard.press(key);
-   };
-   await adjust(x>4?'←':'→',x>4?'ArrowLeft':'ArrowRight',Math.abs(x-4));
-   await adjust(y>0?'↑':'↓',y>0?'ArrowUp':'ArrowDown',Math.abs(y));
-   assert.equal(await page.locator('.target').getAttribute('data-aligned'),'false');
-   assert.match(await page.locator('#foot-grade').innerText(),/可/);
-   await adjust('←','ArrowLeft',4);
-   assert.match(await page.locator('#foot-grade').innerText(),/優/);
-   assert.equal(await page.locator('.target').getAttribute('data-aligned'),'true');
-   await click('据え付ける');
+// ブラウザ通しテスト。画面に出ている文字とボタンだけを見て、タイトルから精算まで遊ぶ。
+const assert = require('node:assert/strict');
+const {mkdirSync} = require('node:fs');
+const {readFile} = require('node:fs/promises');
+const path = require('node:path');
+const origin = process.env.TOWER_URL || 'http://127.0.0.1:4173';
+const shots = process.env.TOWER_SCREENSHOTS;
+const {chromium} = require(process.env.TOWER_PLAYWRIGHT || 'playwright-core');
+
+/** ページ側: 時計を手で進め、描画は撮影のときだけ行う（ソフトウェアGLでも1分以内に終わる）。 */
+function harness(seed) {
+  let x = seed;
+  Math.random = () => ((x = (Math.imul(x, 1664525) + 1013904223) | 0) >>> 0) / 4294967296;
+  let queue = [], now = 0;
+  window.requestAnimationFrame = cb => queue.push(cb);
+  const {port1, port2} = new MessageChannel(), waiting = [];
+  port1.onmessage = () => waiting.shift()();
+  window.pulse = async (n, ms = 50) => {
+    for (now = Math.max(now, performance.now()); n > 0; n--) {
+      now += ms;
+      for (const cb of queue.splice(0)) cb(now);
+      await new Promise(done => { waiting.push(done); port2.postMessage(0); });
+    }
+  };
+  window.paint = false;
+  for (const name of ['drawElements', 'drawArrays']) {
+    const draw = WebGL2RenderingContext.prototype[name];
+    WebGL2RenderingContext.prototype[name] = function (...a) { if (window.paint) draw.apply(this, a); };
   }
-  assert.equal(await heading(),'基礎寸法の検査');
-  assert.equal(await page.getByRole('table',{name:'基礎寸法'}).getByRole('row').count(),7);
-  await click('コンクリートを打設する');await pulse(60);
-  assert.equal(await heading(),'資材の搬入順');
-  for(const v of ['主柱材','水平材','筋交い材'])await click(v);
-  let stopped=false,restarted=false,rejected=0,lastHeading='';
-  for(let k=0;k<1600;k++){
-   const h=await heading();
-   if(h!==lastHeading){lastHeading=h;if(process.env.TOWER_VERBOSE)console.log(h);if(h==='取付け中：H1')await snap(touch?'tower-3d-mobile-assembly':'tower-3d-assembly')}
-   if(h==='合いマークを点検')break;
-   if(k===1599)throw new Error('main did not finish: '+h);
-   const wind=await page.locator('#wind').textContent(), velocity=Number(wind.match(/[\d.]+/)[0]);
-   const stop=page.locator('#wind-stop');
-   if(velocity>=10&&await stop.isVisible()&&!wind.includes('作業中止') ){await stop.click();stopped=true;await pulse(1);continue;}
-   if(wind.includes('作業中止')){
-    if(velocity<10){await stop.click();restarted=true;}else {await pulse(20);continue;}
-   }
-   if(h.startsWith('介錯')){
-    const px=await page.locator('.meter b').evaluate(b=>parseFloat(b.style.left));
-    if(Math.abs(px-50)>=31)await click('ロープを引く');
-   }else if(h.startsWith('建て込み')){
-    if(await page.locator('.target').getAttribute('data-aligned')==='true')await click('主柱を下ろす');
-   }else if(h==='吊り荷の番号を照合'){
-    const [want,have]=await page.locator('.pairs strong').allTextContents();
-    if(want!==have){await click('差し戻す');rejected++}else await click('吊り上げを許可');
-   }else if(h.startsWith('本締め：')){
-    const px=await page.locator('.meter b').evaluate(b=>parseFloat(b.style.left));
-    if(px>=63&&px<=74)await click('トルクを止める');
-   }
-   const timed=/搬入中|到着待ち|取付け中|ロボットが本締め/.test(h);
-   if(timed&&await page.locator('#speed').getAttribute('aria-pressed')==='false')await page.locator('#speed').click();
-   await pulse(timed?10:1);
+}
+
+/** ページ側: 注意深い初見プレイヤー。until の工程に入るか、frames を使い切るまで遊ぶ。 */
+async function playUntil({until, touch, frames, careful}) {
+  const $ = s => document.querySelector(s), stage = $('#stage'), log = window.playLog ??= {modes: [], stopped: 0, resumed: 0, rejected: 0, fixed: 0, hidden: []};
+  const tap = el => {
+    const r = el.getBoundingClientRect(), hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+    if (!el.contains(hit)) log.hidden.push(`${stage.dataset.mode}: ${el.textContent}`);
+    for (const type of ['pointerdown', 'pointerup']) el.dispatchEvent(new PointerEvent(type, {bubbles: true}));
+    el.dispatchEvent(new MouseEvent('click', {bubbles: true, detail: 1}));
+  };
+  const names = {ArrowLeft: '左', ArrowRight: '右', ArrowUp: '上', ArrowDown: '下'};
+  const press = key => touch
+    ? tap(names[key] ? $(`#hints [aria-label="${names[key]}"]`) : [...document.querySelectorAll('button')].find(b => b.dataset.key === key))
+    : ['keydown', 'keyup'].forEach(type => dispatchEvent(new KeyboardEvent(type, {key, cancelable: true})));
+  for (let i = 0, cool = 0, seen = ''; i < frames; i++) {
+    const mode = stage.dataset.mode, now = !!$('.gauge.now');
+    if (mode !== seen) { seen = mode; cool = 4; if (log.modes.at(-1) !== mode) log.modes.push(mode); }
+    if (mode === until) return true;
+    const alert = $('#alert'), tone = alert.hidden ? '' : alert.dataset.tone;
+    if (careful && (tone === 'bad' || tone === 'ok')) { log[tone === 'bad' ? 'stopped' : 'resumed']++; press('s'); await pulse(2); continue; }
+    if (cool > 0) cool--;
+    else if (['menu', 'tutorial', 'found_check', 'inspect'].includes(mode)) { press('Enter'); cool = 4; }
+    else if (mode === 'found') {
+      const [dx, dy] = $('.read').textContent.replaceAll('−', '-').match(/[-+][\d.]+/g).map(v => Math.round(v));
+      for (let k = Math.abs(dx); careful && k > 0; k--) press(dx > 0 ? 'ArrowLeft' : 'ArrowRight');
+      for (let k = Math.abs(dy); careful && k > 0; k--) press(dy > 0 ? 'ArrowDown' : 'ArrowUp');
+      await pulse(30);
+      press('Enter'); cool = 4;
+    } else if (mode === 'order') { press((careful ? '123' : '312')[document.querySelectorAll('.chosen').length] ?? '1'); cool = 2; }
+    else if (mode === 'check') {
+      const [want, have] = [...document.querySelectorAll('dd')].map(e => e.textContent), reject = careful && want !== have;
+      if (reject) log.rejected++;
+      press(reject ? 'x' : 'Enter'); cool = 4;
+    } else if (['swing', 'aim', 'torque'].includes(mode)) { if (now || !careful && i % 11 === 0) { press('Enter'); cool = 5; } }
+    else if (mode === 'marks') {
+      const miss = careful && $('.bolt:not(.marked)');
+      if (miss) { tap(miss); log.fixed++; await pulse(40); } else press(' ');
+      cool = 4;
+    }
+    await pulse(1, mode === 'idle' || mode === 'banner' ? 100 : 33);
   }
-  assert(stopped&&restarted,'strong-wind stop and resume');assert(rejected>0,'wrong load rejected');
-  let missing=page.locator('.bolt-list .missing');assert(await missing.count()>0);
-  while(await missing.count())touch?await missing.first().tap():await missing.first().click();
-  await click('点検を終えて完了検査へ');await pulse(12);assert.equal(await heading(),'完了検査');
-  await click('精算へ');
-  assert.equal(await page.getByRole('table',{name:'検査結果'}).getByText('合格',{exact:true}).count(),6);
-  await snap(touch?'tower-3d-mobile-result':'tower-3d-desktop-result');
-  await click('もう一度遊ぶ');
-  assert.match(await heading(),/今日の現場/);assert.deepEqual(errors,[]);assert.deepEqual(external,[]);assert(await page.evaluate(()=>document.body.scrollWidth<=innerWidth));
-  console.log(touch?'Mobile touch full run passed':'Desktop keyboard and pointer full run passed');
-  await page.close();
- }
- }finally{await browser.close();}
-})().catch(e=>{console.error(e);process.exitCode=1});
+  return false;
+}
+
+async function open(browser, name, options, seed) {
+  const page = await browser.newPage(options), errors = [], external = [];
+  page.setDefaultTimeout(20000);
+  page.on('request', r => { if (!r.url().startsWith(origin) && !/^(data|blob):/.test(r.url())) external.push(r.url()); });
+  page.on('pageerror', e => errors.push(String(e)));
+  page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+  await page.addInitScript(harness, seed);
+  const snap = async label => {
+    if (!shots) return;
+    await page.evaluate(async () => {
+      window.paint = true;
+      await pulse(1, 16);
+      const gl = document.querySelector('#scene').getContext('webgl2');
+      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); // GPU側の描画が終わるのを待つ
+      window.paint = false;
+    });
+    await page.waitForTimeout(100);
+    await page.screenshot({path: `${shots}/${name}-${label}.png`});
+  };
+  const reach = mode => page.evaluate(async mode => {
+    const end = performance.now() + 15000, now = () => document.querySelector('#stage').dataset.mode;
+    while (now() !== mode && performance.now() < end) await pulse(1);
+    if (now() !== mode) throw new Error(`${mode} に着かない（${now()}）`);
+  }, mode);
+  const boot = async () => { await page.goto(origin); await reach('menu'); };
+  const close = async () => {
+    assert.deepEqual(errors, []);
+    assert.deepEqual(external, [], '外部への通信はしない');
+    await page.close();
+  };
+  return {page, snap, boot, reach, close, mode: () => page.evaluate(() => document.querySelector('#stage').dataset.mode)};
+}
+
+async function fullRun(browser, touch) {
+  const name = touch ? 'mobile' : 'desktop';
+  const options = touch ? {viewport: {width: 390, height: 844}, hasTouch: true, isMobile: true} : {viewport: {width: 1280, height: 720}};
+  const t = await open(browser, name, options, 1234567), {page, snap} = t;
+  await t.boot();
+  const go = (until, frames = 2500) => page.evaluate(playUntil, {until, touch, frames, careful: true}).then(ok => assert(ok, `${name}: ${until} に着かない`));
+  const settle = n => page.evaluate(n => pulse(n), n);
+  await settle(20);
+  await snap('1-title');
+  // 工程が変わるたびに、少し進めてから撮る
+  for (const mode of ['tutorial', 'found', 'found_check', 'banner', 'order', 'idle', 'swing', 'aim', 'check', 'torque', 'marks', 'inspect', 'result']) {
+    await go(mode);
+    await settle({idle: 110, inspect: 70, result: 90}[mode] ?? 8);
+    await snap(mode);
+    const overflow = await page.evaluate(() => [...document.querySelectorAll('#panel:not([hidden]), #hints, #top, #left')].filter(e => {
+      const r = e.getBoundingClientRect();
+      return r.width && (r.left < -1 || r.right > innerWidth + 1 || r.top < -1 || r.bottom > innerHeight + 1);
+    }).map(e => e.id));
+    assert.deepEqual(overflow, [], `${name} ${mode}: 画面からはみ出し`);
+  }
+  const log = await page.evaluate(() => window.playLog);
+  assert(log.stopped > 0 && log.resumed > 0, '強風で作業中止・再開');
+  assert(log.rejected > 0, '取り違えた部材を差し戻し');
+  assert(log.fixed > 0, '合いマークのないボルトを締め直し');
+  assert.deepEqual(log.hidden, [], '他の要素に隠れて押せないボタンがない');
+  const bill = await page.locator('table[aria-label=支払明細]').innerText();
+  for (const word of ['取付間違い', '締め忘れ', '安全違反', '基礎の是正']) assert(!bill.includes(word), bill);
+  assert.match(await page.locator('.stamp').innerText(), /[SA]/);
+  await page.evaluate(() => pulse(5));
+  if (touch) await page.locator('#hints .primary').tap(); else await page.keyboard.press('Enter');
+  await settle(3);
+  assert.equal(await t.mode(), 'menu');
+  assert.match(await page.locator('.best').innerText(), /最高評価: [SA]（1回完工）/);
+  await t.close();
+  console.log(`${name}: 通しプレイ OK`);
+}
+
+/** 雑に遊ぶと、失敗が請求書に載る。 */
+async function sloppyRun(browser) {
+  const t = await open(browser, 'sloppy', {viewport: {width: 1024, height: 640}}, 77);
+  await t.boot();
+  assert(await t.page.evaluate(playUntil, {until: 'result', touch: false, frames: 9000, careful: false}));
+  await t.page.evaluate(() => pulse(90));
+  await t.snap('result');
+  const bill = await t.page.locator('table[aria-label=支払明細]').innerText();
+  for (const word of ['基礎の是正', '取付間違い', '締め忘れ', '強風']) assert(bill.includes(word), `${word}: ${bill}`);
+  await t.close();
+  console.log('sloppy: 失敗が精算に反映 OK');
+}
+
+/** 実際のマウスとキーで、視点・一時停止・中断・音の切り替えを確かめる。 */
+async function controls(browser) {
+  const t = await open(browser, 'controls', {viewport: {width: 1440, height: 900}}, 5), {page} = t, settle = n => page.evaluate(n => pulse(n), n);
+  // Content-Encoding を付けないサーバー（GitHub Pages など）でも、付けるサーバー（Vite）でも読めること
+  const raw = await readFile(path.join(__dirname, 'site.scene.gz'));
+  await page.route(/site\.scene.*\.gz/, r => r.fulfill({body: raw, contentType: 'application/gzip'}));
+  await t.boot();
+  await page.locator('.menu').click();
+  await settle(3);
+  assert.equal(await t.mode(), 'tutorial');
+  await page.keyboard.press('Escape');
+  await t.reach('found');
+  await page.getByRole('button', {name: '一時停止'}).click();
+  await settle(3);
+  assert.equal(await t.mode(), 'pause');
+  const clock = () => page.locator('#clock').innerText(), before = await clock();
+  await settle(60);
+  assert.equal(await clock(), before, '一時停止中は時計が止まる');
+  await page.getByRole('button', {name: '続ける'}).click();
+  await settle(3);
+  assert.equal(await t.mode(), 'found');
+  const readX = async () => { await settle(40); return parseFloat((await page.locator('.read').innerText()).replace('−', '-').slice(2)); };
+  const x0 = await readX();
+  await page.getByRole('button', {name: '右', exact: true}).click();
+  assert(Math.abs(await readX() - x0 - 1) < .7, 'ボタン1回で1mm');
+  await page.mouse.move(700, 450);
+  await page.mouse.down();
+  await page.mouse.move(400, 380, {steps: 4});
+  await page.mouse.up();
+  await page.mouse.wheel(0, 300);
+  await settle(20);
+  await t.snap('orbit');
+  await page.keyboard.press('m');
+  assert.equal(await page.locator('#mute').getAttribute('aria-pressed'), 'true');
+  await page.keyboard.press('Escape');
+  await settle(2);
+  await page.keyboard.press('Enter');
+  await settle(3);
+  assert.equal(await t.mode(), 'menu', '一時停止から工事をやめられる');
+  await t.close();
+  console.log('controls: 視点・一時停止・中断 OK');
+}
+
+(async () => {
+  if (shots) mkdirSync(shots, {recursive: true});
+  const args = process.env.TOWER_SOFTWARE_GL ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : [];
+  const browser = await chromium.launch({executablePath: process.env.TOWER_CHROMIUM || undefined, headless: true, args});
+  try {
+    const results = await Promise.allSettled([fullRun(browser, false), fullRun(browser, true), sloppyRun(browser), controls(browser)]);
+    for (const r of results) if (r.status === 'rejected') { console.error(r.reason); process.exitCode = 1; }
+  } finally { await browser.close(); }
+})();

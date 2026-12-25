@@ -50,6 +50,12 @@ def export():
         im.save(buffer, format="PNG", optimize=True)
         textures[i] = base64.b64encode(buffer.getvalue()).decode("ascii")
 
+    materials = {}  # name -> rgba, 2D texture id (or -1), specular, shininess
+    for i in range(m.nmat):
+        tex = int(m.mat_texid[i, mj.mjtTextureRole.mjTEXROLE_RGB])
+        materials[mj.mj_id2name(m, mj.mjtObj.mjOBJ_MATERIAL, i)] = [
+            vector(m.mat_rgba[i]), tex if tex in textures else -1, float(m.mat_specular[i]), float(m.mat_shininess[i])]
+
     bodies = []
     for i in range(m.nbody):
         name = mj.mj_id2name(m, mj.mjtObj.mjOBJ_BODY, i) or f"body{i}"
@@ -57,13 +63,8 @@ def export():
         for j in range(int(m.body_geomadr[i]), int(m.body_geomadr[i] + m.body_geomnum[i])):
             kind = mj.mjtGeom(int(m.geom_type[j])).name.removeprefix("mjGEOM_").lower()
             mat = int(m.geom_matid[j])
-            # Only albedo 2D textures are needed; cubemaps/sky are rendered separately.
-            tex = int(m.mat_texid[mat, mj.mjtTextureRole.mjTEXROLE_RGB]) if mat >= 0 else -1
-            rgba = m.mat_rgba[mat] if mat >= 0 else m.geom_rgba[j]
-            nodes.append([kind, int(m.geom_dataid[j]), vector(m.geom_size[j]),
-                          *pose(m.geom_pos[j], m.geom_quat[j]), vector(rgba),
-                          tex if tex in textures else -1,
-                          vector(m.mat_texrepeat[mat]) if mat >= 0 else [1, 1]])
+            nodes.append([kind, int(m.geom_dataid[j]), vector(m.geom_size[j]), *pose(m.geom_pos[j], m.geom_quat[j]),
+                          mj.mj_id2name(m, mj.mjtObj.mjOBJ_MATERIAL, mat) if mat >= 0 else vector(m.geom_rgba[j])])
         bodies.append([name, int(m.body_parentid[i]), *pose(m.body_pos[i], m.body_quat[i]), nodes])
 
     a, n, cols = (int(getattr(m, key)[0]) for key in ("hfield_adr", "hfield_nrow", "hfield_ncol"))
@@ -75,7 +76,7 @@ def export():
         tallies[p.kind] = k + 1
         slots[p.id] = [pose(*scene.stock_slot(p, k)), pose(*scene.yard_slot(p, k)), pose(*scene.final_pose(p))]
     data = {
-        "bodies": bodies, "meshes": meshes, "textures": textures,
+        "bodies": bodies, "materials": materials, "meshes": meshes, "textures": textures,
         "terrain": [n, cols, vector(m.hfield_size[0]), packed(m.hfield_data[a:a+n*cols], "<f4")],
         "tower": vector(scene.TOWER), "tip": vector(erection.TIP_LOCAL),
         "stubs": [pose(*scene.stub_pose(k)) for k in range(4)], "slots": slots,

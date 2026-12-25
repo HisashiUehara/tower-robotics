@@ -1,229 +1,275 @@
+// PC版の MuJoCo シーン（site.scene.gz）を WebGL で描く。物体の置き方は towersim/site/scene.py の Poser と同じ。
 import * as T from 'three';
 
-const asset = new URL('./site.scene.gz', import.meta.url);
-const vector = p => new T.Vector3(...p);
-const quat = q => new T.Quaternion(...q);
-const zAxis = new T.Vector3(0, 0, 1);
-const fromZ = new T.Quaternion().setFromAxisAngle(new T.Vector3(1, 0, 0), Math.PI / 2);
-const pixels = s => Uint8Array.fromBase64 ? Uint8Array.fromBase64(s) : Uint8Array.from(atob(s), c => c.charCodeAt(0));
-const floats = s => new Float32Array(pixels(s).buffer);
-const indices = s => new Uint32Array(pixels(s).buffer);
-const yaw = t => new T.Quaternion().setFromAxisAngle(zAxis, t);
-const rad = n => n * Math.PI / 180;
+// PC版の固定機能シェーダと同じく、sRGB値のまま照明を計算する（リニア変換をしない）。
+T.ColorManagement.enabled = false;
 
-function ground([rows, cols, [w, h, z], height]) {
-  const samples = floats(height);
-  const result = new T.PlaneGeometry(w * 2, h * 2, cols - 1, rows - 1);
-  const p = result.getAttribute('position');
-  for (let i = 0; i < p.count; i++) p.setZ(i, samples[(rows - 1 - Math.floor(i / cols)) * cols + i % cols] * z);
-  result.computeVertexNormals();
-  return result;
+const asset = new URL('./site.scene.gz', import.meta.url);
+const Z = new T.Vector3(0, 0, 1);
+const rad = T.MathUtils.degToRad;
+const fromY = new T.Quaternion().setFromAxisAngle(new T.Vector3(1, 0, 0), Math.PI / 2); // three の円柱は y 軸向き
+export const yawQuat = a => new T.Quaternion().setFromAxisAngle(Z, a);
+
+const HIDDEN = new T.Vector3(0, 0, -30);
+const CRANE = new T.Vector3(7, -7, 1.55);
+const DECK_Z = .78;
+const HORIZON = 0xd2deec;
+// 材質ごとのテクスチャ1枚の大きさ(m)。PC版は砂利が20cm周期で、遠目にはただの灰色に見える。
+const TILE = {gravel: 2.6, concrete: 1.1, safety_yellow: 1.4, frame_paint: 1.4, tower_steel: .7, steel: .7, steel_b: .7};
+
+const bytes = s => Uint8Array.fromBase64 ? Uint8Array.fromBase64(s) : Uint8Array.from(atob(s), c => c.charCodeAt(0));
+
+/** 配信サーバーによっては .gz に Content-Encoding を付け、ブラウザが先に展開する。中身を見て判断する。 */
+export async function loadScene(url = asset) {
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`site.scene.gz: HTTP ${response.status}`);
+  const body = new Uint8Array(await response.arrayBuffer());
+  const packed = body[0] === 0x1f && body[1] === 0x8b;
+  const stream = new Blob([body]).stream();
+  return new Response(packed ? stream.pipeThrough(new DecompressionStream('gzip')) : stream).json();
 }
-function importedMesh([points, faces]) {
-  const g = new T.BufferGeometry();
-  g.setAttribute('position', new T.BufferAttribute(floats(points), 3));
-  g.setIndex(new T.BufferAttribute(indices(faces), 1));
+
+// ---------------------------------------------------------------- 形
+/** 地面の高さ(m)。カメラが丘にもぐったり、地形の外へ出たりしないように使う。 */
+function groundHeight([rows, cols, [w, h, z], height]) {
+  const samples = new Float32Array(bytes(height).buffer);
+  return (x, y) => {
+    const c = T.MathUtils.clamp(Math.round((x + w) / (2 * w) * (cols - 1)), 0, cols - 1);
+    const r = T.MathUtils.clamp(Math.round((y + h) / (2 * h) * (rows - 1)), 0, rows - 1);
+    return samples[r * cols + c] * z;
+  };
+}
+function terrainGeometry([rows, cols, [w, h, z], height]) {
+  const samples = new Float32Array(bytes(height).buffer);
+  const g = new T.PlaneGeometry(w * 2, h * 2, cols - 1, rows - 1), p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) p.setZ(i, samples[(rows - 1 - Math.floor(i / cols)) * cols + i % cols] * z);
   g.computeVertexNormals();
   return g;
 }
-function shape(kind, id, [a, b, c], meshes, terrain) {
-  switch (kind) {
-    case 'box': return new T.BoxGeometry(a * 2, b * 2, c * 2);
-    case 'cylinder': return new T.CylinderGeometry(a, a, b * 2, 16).applyQuaternion(fromZ);
-    case 'capsule': return new T.CapsuleGeometry(a, b * 2, 3, 8).applyQuaternion(fromZ);
-    case 'mesh': return meshes[id];
-    case 'hfield': return terrain;
-    default: throw new Error('Unsupported desktop geometry: ' + kind);
-  }
+function meshGeometry([points, faces]) {
+  const g = new T.BufferGeometry(), xyz = new Float32Array(bytes(points).buffer);
+  g.setAttribute('position', new T.BufferAttribute(xyz, 3));
+  g.setIndex(new T.BufferAttribute(new Uint32Array(bytes(faces).buffer), 1));
+  const uv = new Float32Array(xyz.length / 3 * 2);
+  for (let i = 0; i < uv.length / 2; i++) { uv[2 * i] = xyz[3 * i] + xyz[3 * i + 1]; uv[2 * i + 1] = xyz[3 * i + 2]; }
+  g.setAttribute('uv', new T.BufferAttribute(uv, 2));
+  g.computeVertexNormals();
+  return g;
 }
-const hang = new T.Vector3(), anchor = new T.Vector3(), desiredEye = new T.Vector3(), desiredLook = new T.Vector3();
-const lineColor = 0x413c30;
+/** 1辺の長さに関係なく、テクスチャの粒の大きさがそろう箱。 */
+function boxGeometry(a, b, c, tile) {
+  const g = new T.BoxGeometry(2 * a, 2 * b, 2 * c), uv = g.attributes.uv;
+  const size = [[c, b], [a, c], [a, b]];
+  for (let i = 0; i < uv.count; i++) {
+    const [u, v] = size[Math.floor(i / 8)];
+    uv.setXY(i, uv.getX(i) * 2 * u / tile, uv.getY(i) * 2 * v / tile);
+  }
+  return g;
+}
+
+// ---------------------------------------------------------------- 材質
+function groundDetail(material, detail) {
+  // 1画素17cmの地面テクスチャに細かい粒を重ね、寄ったときのぼやけを抑える。
+  material.onBeforeCompile = shader => {
+    shader.uniforms.detailMap = {value: detail};
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform sampler2D detailMap;')
+      .replace('#include <map_fragment>', `#include <map_fragment>
+        float grain = texture2D(detailMap, vMapUv * 61.0).g * .6 + texture2D(detailMap, vMapUv * 17.0).g * .4;
+        diffuseColor.rgb *= mix(1.0, .55 + .85 * grain, exp(-length(vViewPosition) * .022));`);
+  };
+}
+function clearNearCamera(material) {
+  // カメラのすぐ前の木は、点描状に間引いて現場を隠さないようにする。
+  material.onBeforeCompile = shader => {
+    shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+      float grid = fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(.06711056, .00583715))));
+      if (smoothstep(11.0, 24.0, length(vViewPosition)) <= grid * .98 + .01) discard;`);
+  };
+}
 
 export async function loadSiteView(canvas) {
-  const response = await fetch(asset);
-  if (!response.ok || !response.body) throw new Error('The site model could not be loaded');
-  const data = await new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).json();
-  const renderer = new T.WebGLRenderer({canvas, antialias:true, powerPreference:'low-power'});
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
-  renderer.outputColorSpace = T.SRGBColorSpace;
+  const data = await loadScene();
+  const small = matchMedia('(pointer: coarse)').matches;
+  const renderer = new T.WebGLRenderer({canvas, antialias: true, powerPreference: 'high-performance'});
+  renderer.outputColorSpace = T.LinearSRGBColorSpace;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = T.PCFShadowMap;
+  let pixelRatio = Math.min(devicePixelRatio, 2);
+
   const scene = new T.Scene();
-  scene.background = new T.Color(0xb9d1e6);
-  scene.fog = new T.FogExp2(0xb9d1e6, .008);
-  const camera = new T.PerspectiveCamera(45, 1, .1, 280);
-  camera.up.set(0, 0, 1);
-  const look = vector(data.tower);
-  const meshes = data.meshes.map(importedMesh), terrain = ground(data.terrain);
-  const groups = [];
-  const textureLoader = new T.TextureLoader(), textures = new Map(), materials = new Map();
-  function material(rgba, tex, repeat, kind) {
-    const key = [rgba, tex, repeat, kind === 'mesh'].toString();
+  scene.fog = new T.Fog(HORIZON, 70, 430);
+  const camera = new T.PerspectiveCamera(45, 16 / 9, .3, 700);
+  camera.up.copy(Z);
+
+  const textures = Object.fromEntries(await Promise.all(Object.entries(data.textures).map(async ([id, png]) => {
+    const t = await new T.TextureLoader().loadAsync('data:image/png;base64,' + png);
+    t.wrapS = t.wrapT = T.RepeatWrapping;
+    t.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+    return [id, t];
+  })));
+  const materials = new Map();
+  function material(spec, tree) {
+    const key = `${spec}/${tree}`;
     if (materials.has(key)) return materials.get(key);
-    const [r,g,b,a] = rgba;
-    let map = null;
-    if (tex >= 0 && kind !== 'mesh') {
-      const tKey = [tex, repeat].toString();
-      if (!textures.has(tKey)) {
-        const t = textureLoader.load('data:image/png;base64,' + data.textures[tex]);
-        t.colorSpace = T.SRGBColorSpace;
-        t.wrapS = t.wrapT = T.RepeatWrapping;
-        t.repeat.set(...repeat);t.anisotropy = 4;
-        textures.set(tKey, t);
-      }
-      map = textures.get(tKey);
-    }
-    const value = new T.MeshStandardMaterial({
-      color: new T.Color().setRGB(r,g,b,T.SRGBColorSpace), map, opacity:a, transparent:a < .99,
-      roughness: .89, side:kind==='mesh' ? T.DoubleSide : T.FrontSide
+    const [rgba, tex, specular, shininess] = typeof spec === 'string' ? data.materials[spec] : [spec, -1, .5, .5];
+    const power = Math.max(1, shininess * 128);
+    const m = new T.MeshPhongMaterial({
+      color: new T.Color(...rgba), map: textures[tex] ?? null, shininess: power,
+      // three の Blinn-Phong は (n/2+1)/4 倍されるので、その分を割り戻す
+      specular: new T.Color().setScalar(Math.min(1, specular * .375 * 4 / (power / 2 + 1))),
+      flatShading: tree
     });
-    materials.set(key, value);
-    return value;
+    if (spec === 'ground') groundDetail(m, textures[data.materials.gravel[1]]);
+    if (tree) clearNearCamera(m);
+    materials.set(key, m);
+    return m;
   }
-  const byName = new Map();
-  for (const [name, parent, pos, q, nodes] of data.bodies) {
-    const group = new T.Group();
-    group.name = name;group.position.set(...pos);group.quaternion.set(...q);
-    (groups[parent] || scene).add(group);
-    groups.push(group);byName.set(name, group);
-    for (const [kind, id, size, p, rotation, rgba, texture, repeat] of nodes) {
-      const node = new T.Mesh(shape(kind,id,size,meshes,terrain), material(rgba,texture,repeat,kind));
-      node.position.set(...p);node.quaternion.set(...rotation);
-      group.add(node);
-    }
-  }
-  const skyLight = new T.HemisphereLight(0xeaf4ff,0x53482e,2.1);skyLight.position.z=40;scene.add(skyLight);
-  const sun = new T.DirectionalLight(0xfff3de,2.5);sun.position.set(38,-32,57);scene.add(sun);
 
-  const cable = new T.Line(new T.BufferGeometry().setAttribute('position',new T.BufferAttribute(new Float32Array(6),3)),
-    new T.LineBasicMaterial({color:lineColor}));
-  cable.frustumCulled = false;scene.add(cable);
-  const guyLines = [...Array(4)].map(()=> {
-    const g = new T.Line(new T.BufferGeometry().setAttribute('position',new T.BufferAttribute(new Float32Array(6),3)),
-      new T.LineBasicMaterial({color:0xd8b342}));
-    g.frustumCulled=false;scene.add(g);return g;
-  });
-  const colorAlert = new T.MeshStandardMaterial({color:0xb65930,roughness:.75});
-  const stock = data.slots, [tx,ty] = data.tower;
-  const group = name => byName.get(name);
-  const place = (name,[p,q]) => {const g=group(name);g.visible=true;g.position.set(...p);g.quaternion.set(...q);return g;};
-  function segment(line, a, b) {
-    const p=line.geometry.attributes.position;p.setXYZ(0,a.x,a.y,a.z);p.setXYZ(1,b.x,b.y,b.z);p.needsUpdate=true;
+  // ---- 物体
+  const meshes = data.meshes.map(meshGeometry), terrain = terrainGeometry(data.terrain);
+  function geometry(kind, id, [a, b, c], mat) {
+    const tile = TILE[mat] ?? 1;
+    switch (kind) {
+      case 'box': return boxGeometry(a, b, c, tile);
+      case 'cylinder': return new T.CylinderGeometry(a, a, b * 2, 28).applyQuaternion(fromY);
+      case 'capsule': return new T.CapsuleGeometry(a, b * 2, 4, 12).applyQuaternion(fromY);
+      case 'mesh': return meshes[id];
+      case 'hfield': return terrain;
+      default: throw new Error('Unsupported geometry: ' + kind);
+    }
   }
-  function cameraPose(s, orbit) {
-    let [x,y,z,d,az,el]=[tx-5,ty+1,4,55,252,-21];
-    if (s.mode==='foot') {
-      const [fx,fy]=data.stubs[s.i][0];
-      [x,y,z,d,az,el]=[fx,fy,.45,8.5,140+90*s.i,-33];
-    } else if (['found_check','pour','cure','backfill'].includes(s.mode)) {
-      [x,y,z,d,az,el]=[tx,ty,.5,23,225,-45];
-    } else if (['order','haul','material'].includes(s.mode)) {
-      [x,y,z,d,az,el]=[-6,7,.5,31,288,-38];
-    } else if (['swing','aim','check','set'].includes(s.mode)) {
-      [x,y,z,d,az,el]=[tx-1,ty,3,24,42,-21];
-    } else if (['torque','marks','inspect','result'].includes(s.mode)) {
-      [x,y,z,d,az,el]=[tx,ty,2.5,22,43,-25];
+  const groups = [], bodies = new Map();
+  for (const [name, parent, p, q, nodes] of data.bodies) {
+    const g = new T.Group();
+    g.position.set(...p); g.quaternion.set(...q);
+    (groups[parent] ?? scene).add(g);
+    groups.push(g); bodies.set(name, g);
+    for (const [kind, id, size, pos, quat, mat] of nodes) {
+      const node = new T.Mesh(geometry(kind, id, size, mat), material(mat, name === 'forest'));
+      node.position.set(...pos); node.quaternion.set(...quat);
+      node.castShadow = kind !== 'hfield' && !(kind === 'box' && Math.min(...size) < .011);
+      node.receiveShadow = true;
+      g.add(node);
     }
-    const horizontal = Math.cos(rad(el))*d, a = rad(az)+orbit;
-    desiredLook.set(x,y,z);desiredEye.set(x+horizontal*Math.cos(a),y+horizontal*Math.sin(a),z-d*Math.sin(rad(el)));
   }
-  let width=0,height=0,first=true;
-  function draw(s, parts, angle, swing, aim) {
-    const w=canvas.clientWidth,h=canvas.clientHeight;
-    if (!w||!h) return;
-    if (width!==w||height!==h) {
-      width=w;height=h;camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h,false);
-    }
-    cameraPose(s,angle);
-    if(first){camera.position.copy(desiredEye);look.copy(desiredLook);first=false;}
-    camera.position.lerp(desiredEye,.12);look.lerp(desiredLook,.12);camera.lookAt(look);
-    const active = s.mode!=='title', poured=s.stage>0||['pour','cure','backfill'].includes(s.mode);
-    for(let i=0;i<4;i++){
-      const [p,q]=data.stubs[i], [x,y]=p;
-      group('pit'+i).visible=s.stage===0&&s.mode!=='backfill';
-      group('footing'+i).visible=poured;
-      group('footing'+i).position.set(tx+(i===0||i===3?4:-4),ty+(i<2?4:-4),s.mode==='pour'?-.4*(1-Math.min(1,s.phase/2)):0);
-      group('stub'+i).visible=active&&(s.mode!=='foot'||i<=s.i);
-      group('stub'+i).position.set(x+s.foot[i][0]*.005,y+s.foot[i][1]*.005,p[2]);
-      group('stub'+i).quaternion.set(...q);
-    }
 
-    const attaching=['swing','aim','check','set'].includes(s.mode);
-    const current=parts[s.part], hanging=attaching&&current;
-    const movingJoint = s.mode==='torque'?parts[s.i]:
-      s.mode==='robot_bolt'?parts[4+Math.min(11,Math.floor(s.robotBolt/2))]:current;
-    const transport = s.logistics && !s.logistics.done;
-    for(let i=0;i<2;i++){
-      const agv=group('agv'+i);
-      agv.visible=!!transport;
-      if(transport){
-        const v=s.logistics.vehicles[i], p=s.logistics.pose(v), ahead=s.logistics.pose({...v,s:v.s+.1});
-        let a=Math.atan2(ahead[1]-p[1],ahead[0]-p[0])+(v.state==='back'?Math.PI:0);
-        if(!Number.isFinite(a))a=0;
-        agv.position.set(...p,0);agv.quaternion.copy(yaw(a));
-      }
-    }
-    for(const p of parts){
-      const g=group('m_'+p.id);
-      if(!active){place('m_'+p.id,stock[p.id][2]);continue;}
-      const delivered=s.logistics?.arrived.includes(p.kind);
-      const vehicle=transport&&s.logistics.vehicles.find(v=>v.bundle===p.kind&&['out','unload'].includes(v.state));
-      let slot=stock[p.id][s.placed.has(p.id)?2:delivered?1:0];
-      const groupParts=parts.filter(item=>item.kind===p.kind);
-      if(vehicle){
-        const i=s.logistics.vehicles.indexOf(vehicle),agv=group('agv'+i),n=groupParts.indexOf(p);
-        const point=new T.Vector3(-.3,-.6+.3*(n%5),.78+.13*Math.floor(n/5)).applyQuaternion(agv.quaternion).add(agv.position);
-        slot=[point.toArray(),agv.quaternion.toArray()];
-      }
-      place('m_'+p.id,slot);
-      for(const node of g.children){
-        node.userData.normal??=node.material;
-        node.material=s.wrong.has(p.id)?colorAlert:node.userData.normal;
-      }
-      if(hanging&&current.id===p.id){
-        const [end,q]=stock[p.id][2], [yard,yq]=stock[p.id][1];
-        if(s.mode==='check'){
-          g.position.set(yard[0],yard[1],yard[2]+.28);
-          g.quaternion.set(...yq);
-        }else if(s.mode==='set'&&p.kind!==0){
-          const u=Math.min(1,s.phase/3),t=u*u*(3-2*u);
-          g.position.set(yard[0]+t*(end[0]-yard[0]),yard[1]+t*(end[1]-yard[1]),
-            yard[2]+t*(end[2]-yard[2])+5*Math.sin(Math.PI*t));
-          g.quaternion.set(...yq).slerp(quat(q),t);
-        }else{
-          const a=s.mode==='swing'?swing()*s.amp*.065:0,b=s.mode==='aim'?aim():[0,0];
-          const lift=s.mode==='set'?.35*Math.max(0,1-s.phase/.6):s.mode==='aim'?.35:1.45;
-          g.position.set(end[0]+a+b[0]*.025,end[1]+b[1]*.025,end[2]+lift);
-          g.quaternion.set(...q);
-        }
-        hang.copy(g.position);
-        hang.z+=p.kind===0?2.4:.42;
-        if(s.mode==='check')hang.z+=.6;
-      }
-    }
-    const upper=group('crane_upper');
-    if(s.mode==='foot'){
-      const [p]=data.stubs[s.i];hang.set(p[0]+s.foot[s.i][0]*.005,p[1]+s.foot[s.i][1]*.005,.96);
-    }else if(!hanging)hang.set(tx-3,ty-2,8);
-    const heading=Math.atan2(hang.y-upper.position.y,hang.x-upper.position.x);
-    upper.quaternion.copy(yaw(heading));
-    anchor.copy(vector(data.tip)).applyQuaternion(upper.quaternion).add(upper.position);
-    group('hook').visible=active;group('hook').position.copy(hang);
-    cable.visible=active;segment(cable,anchor,group('hook').position);
+  // ---- 空と光。強さは PC版の <visual>/<light> の値（three は拡散反射を π で割るので π 倍する）
+  const sky = new T.Mesh(new T.SphereGeometry(600, 24, 16), new T.ShaderMaterial({
+    side: T.BackSide, depthWrite: false, fog: false,
+    uniforms: {top: {value: new T.Color(.36, .55, .82)}, low: {value: new T.Color(HORIZON)}},
+    vertexShader: 'varying vec3 dir; void main(){ dir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+    fragmentShader: 'uniform vec3 top, low; varying vec3 dir; void main(){ gl_FragColor = vec4(mix(low, top, pow(clamp(normalize(dir).z * 1.6, 0., 1.), .7)), 1.); }'
+  }));
+  sky.renderOrder = -1;
+  const headlight = new T.PointLight(new T.Color(.4, .4, .4), Math.PI, 0, 0);
+  const sun = new T.DirectionalLight(new T.Color(.8, .78, .72), Math.PI);
+  sun.target.position.set(4, 3, 0);
+  sun.position.copy(sun.target.position).addScaledVector(new T.Vector3(-.45, .35, -1).normalize(), -130);
+  sun.castShadow = true;
+  sun.shadow.mapSize.setScalar(small ? 2048 : 4096);
+  Object.assign(sun.shadow.camera, {left: -46, right: 46, top: 46, bottom: -46, near: 20, far: 220});
+  sun.shadow.normalBias = .05;
+  sun.shadow.bias = -.0004;
+  sun.shadow.autoUpdate = false;
+  scene.add(sky, headlight, sun, sun.target, new T.AmbientLight(new T.Color(.42, .43, .45), Math.PI));
 
-    for(let i=0;i<2;i++){
-      const robot=group('robot'+i);
-      robot.visible=active&&s.stage>=2;
-      const end=movingJoint?(i===0?movingJoint.a:movingJoint.b):[-10,-2,.3];
-      const working=['torque','check','set','robot_bolt'].includes(s.mode);
-      robot.position.set(tx+end[0]+(i===0?-.56:.56),ty+end[1]-.25,working?Math.max(.25,end[2]-.2):.27);
-      robot.quaternion.copy(yaw(i===0?0:Math.PI));
+  // ---- ワイヤーと目印（毎フレーム置き直す）
+  const rod = new T.CylinderGeometry(1, 1, 1, 8).applyQuaternion(fromY);
+  const wires = [], dir = new T.Vector3();
+  let used = 0;
+  const wireMaterial = Object.fromEntries(Object.entries({rope: [.1, .1, .1], sling: [.15, .15, .15], guy: [.95, .85, .2]})
+    .map(([k, c]) => [k, new T.MeshPhongMaterial({color: new T.Color(...c)})]));
+  const marker = new T.Mesh(new T.SphereGeometry(.28, 20, 14),
+    new T.MeshBasicMaterial({color: new T.Color(1, .85, .2), transparent: true, opacity: .55, depthTest: false}));
+  marker.visible = false;
+  scene.add(marker);
+
+  const body = name => bodies.get(name);
+  const tipLocal = new T.Vector3(...data.tip);
+  const toPose = ([p, q]) => [new T.Vector3(...p), new T.Quaternion(...q)];
+  const look = new T.Vector3(11, 3, 5), cam = {dist: 46, az: 200, el: -16};
+  const heightAt = groundHeight(data.terrain), edge = data.terrain[2][0] - 8;
+  let width = 0, height = 0, frames = 0, slow = 0, shadowEvery = 1;
+
+  return {
+    tower: new T.Vector3(...data.tower),
+    crane0: CRANE,
+    stub: k => toPose(data.stubs[k]),
+    stock: id => toPose(data.slots[id][0]),
+    yard: id => toPose(data.slots[id][1]),
+    final: id => toPose(data.slots[id][2]),
+    pos: name => body(name).position.clone(),
+    quat: name => body(name).quaternion.clone(),
+    put(name, p, q) { body(name).position.copy(p); if (q) body(name).quaternion.copy(q); },
+    hide(name) { body(name).position.copy(HIDDEN); },
+    onAgv([x, y, yaw], i) {
+      const off = -.6 + .3 * (i % 5);
+      return [new T.Vector3(x - Math.sin(yaw) * off - Math.cos(yaw) * .3, y + Math.cos(yaw) * off - Math.sin(yaw) * .3,
+        DECK_Z + .13 * Math.floor(i / 5)), yawQuat(yaw)];
+    },
+    /** フックの方向へ旋回する。 */
+    craneTo(p) { body('crane_upper').quaternion.copy(yawQuat(Math.atan2(p.y - CRANE.y, p.x - CRANE.x))); },
+    tip: () => tipLocal.clone().applyQuaternion(body('crane_upper').quaternion).add(body('crane_upper').position),
+
+    wire(a, b, r, kind) {
+      if (used === wires.length) { wires.push(new T.Mesh(rod)); scene.add(wires[used]); wires[used].castShadow = true; }
+      const w = wires[used++];
+      dir.subVectors(b, a);
+      w.visible = true;
+      w.material = wireMaterial[kind];
+      w.position.addVectors(a, b).multiplyScalar(.5);
+      w.scale.set(r, r, dir.length());
+      w.quaternion.setFromUnitVectors(Z, dir.normalize());
+    },
+    mark(p) { marker.visible = !!p; if (p) marker.position.copy(p); },
+
+    /** shot = [注視点, 距離, 方位, 仰角] へなめらかに寄せる。user は見回し操作の分。 */
+    follow([target, dist, az, el], user, dt) {
+      const k = 1 - Math.exp(-dt * 3);
+      look.lerp(dir.set(...target), k);
+      cam.dist += (dist * user.zoom - cam.dist) * k;
+      cam.az += (T.MathUtils.euclideanModulo(az + user.az - cam.az + 180, 360) - 180) * k;
+      cam.el += (T.MathUtils.clamp(el + user.el, -80, -3) - cam.el) * k;
+    },
+    /** 上下のパネルで隠れる割合を渡すと、見えている部分の中央に現場が来るようにずらす。 */
+    render(dt, {top, bottom}) {
+      for (let i = used; i < wires.length; i++) wires[i].visible = false;
+      used = 0;
+      const w = canvas.clientWidth, h = canvas.clientHeight;
+      if (!w || !h) return;
+      if (w !== width || h !== height) {
+        [width, height] = [w, h];
+        renderer.setPixelRatio(pixelRatio);
+        renderer.setSize(w, h, false);
+      }
+      // PC版は16:9固定。それより縦長なら、画角と距離で横幅の不足を補う
+      const narrow = T.MathUtils.clamp(1.6 * h * (1 - top - bottom) / w, 1, 2.2);
+      camera.aspect = w / h;
+      camera.fov = Math.min(72, 45 / (1 - top - bottom) * Math.sqrt(narrow));
+      camera.setViewOffset(w, h, 0, h * (bottom - top) / 2, w, h);
+      const a = rad(cam.az), e = rad(cam.el), fx = -Math.cos(e) * Math.cos(a), fy = -Math.cos(e) * Math.sin(a);
+      const reach = (from, f) => Math.abs(f) < 1e-3 ? Infinity : (Math.sign(f) * edge - from) / f;
+      const d = Math.min(cam.dist * Math.sqrt(narrow), reach(look.x, fx), reach(look.y, fy));
+      camera.position.set(look.x + d * fx, look.y + d * fy, look.z - d * Math.sin(e));
+      camera.position.z = Math.max(camera.position.z, heightAt(camera.position.x, camera.position.y) + 1.6);
+      camera.lookAt(look);
+      headlight.position.copy(camera.position);
+      sky.position.copy(camera.position);
+      sun.shadow.needsUpdate = frames++ % shadowEvery === 0;
+      renderer.render(scene, camera);
+      // 重い端末では、影の細かさと更新間隔 → 解像度の順に落として滑らかさを優先する
+      slow = dt > .04 ? slow + dt : Math.max(0, slow - 2 * dt);
+      if (slow > .8) {
+        slow = 0;
+        if (shadowEvery < 4) {
+          shadowEvery = 4;
+          sun.shadow.mapSize.setScalar(1536);
+          sun.shadow.map?.dispose();
+          sun.shadow.map = null;
+          frames = 0;
+        } else if (pixelRatio > .5) { pixelRatio = Math.max(.5, pixelRatio * .7); width = 0; }
+      }
     }
-    for(let i=0;i<4;i++){
-      const g=guyLines[i], p=parts[i], [,q]=stock[p.id][2];
-      const a=vector(stock[p.id][2][0]).add(new T.Vector3(2,0,0).applyQuaternion(quat(q)));
-      g.visible=s.guys.has(p.id);
-      if(g.visible)segment(g,a,new T.Vector3(tx+(i===0||i===3?7:-7),ty+(i<2?7:-7),.08));
-    }
-    renderer.render(scene,camera);
-  }
-  return {draw};
+  };
 }

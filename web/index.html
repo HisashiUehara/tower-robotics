@@ -1,27 +1,38 @@
 <!doctype html>
 <html lang="ja">
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#18292b">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0e121a">
 <title>鉄塔請負 | ブラウザ版</title>
+<link rel="icon" href="data:,">
 <link rel="stylesheet" href="style.css">
 <body>
-<main>
-<header><div><p class="eyebrow">TOWER CONTRACT / FIELD 01</p><h1>鉄塔請負</h1></div><div class="badge">基礎＋1段目 · ブラウザ版</div></header>
-<div class="layout">
-  <section class="field" aria-label="工事現場">
-    <div class="canvas-wrap"><canvas id="scene" width="900" height="620" aria-label="鉄塔の組立状況"></canvas>
-    <div class="telemetry" aria-label="現場情報"><span id="clock">00:00</span><span id="wind">風速 4.0 m/s</span><span id="progress">部材 0 / 16</span></div>
-    <div class="camera"><button id="camera-left" aria-label="視点を左に回す">↶</button><button id="camera-right" aria-label="視点を右に回す">↷</button></div></div>
-    <div class="field-tools" id="tools" hidden><button id="wind-stop">作業中止 <kbd>S</kbd></button><button id="speed" aria-pressed="false">早送り <kbd>F</kbd></button></div>
-  </section>
-  <section class="work" aria-labelledby="title">
-    <nav id="stages" aria-label="工事工程"></nav>
-    <div id="content"></div>
-    <p id="notice" role="status"></p>
-  </section>
-</div>
-<footer>ゲーム用の簡略モデルです。実際の工事・安全・設計の判断には使わないでください。</footer>
+<main id="stage" data-mode="loading">
+  <canvas id="scene" aria-label="工事現場の3D表示。ドラッグで視点を回せます"></canvas>
+  <div id="shade"></div>
+  <header id="top">
+    <p id="phase"></p>
+    <p id="clock"></p>
+    <b id="fast" hidden>×3</b>
+    <div id="windbox"><span id="wind"></span><div class="bar"><i id="windbar"></i></div></div>
+  </header>
+  <nav id="corner">
+    <button id="pause" data-key="Escape" title="一時停止（Esc）"><kbd>Esc</kbd><span>一時停止</span></button>
+    <button id="mute" title="音の入・切（M）"><kbd>M</kbd><span>音 入</span></button>
+  </nav>
+  <aside id="left" aria-label="現場の状況">
+    <ol id="steps"></ol>
+    <div class="row"><span id="parts"></span><div class="bar"><i id="partsbar"></i></div></div>
+    <p id="deflection"></p>
+    <div id="agvs" hidden></div>
+    <b id="stopped" hidden>作業中止中</b>
+  </aside>
+  <div id="toasts" role="status"></div>
+  <div id="dock">
+    <button id="alert" data-key="s" hidden></button>
+    <section id="panel" class="panel center" aria-live="off"><h2>鉄塔請負</h2><p>現場を読み込み中…</p></section>
+    <footer id="hints"></footer>
+  </div>
 </main>
 <script type="module" src="game.mjs"></script>
 </body>
