@@ -33,6 +33,7 @@ function harness(seed) {
 async function playUntil({until, touch, frames, careful}) {
   const $ = s => document.querySelector(s), stage = $('#stage'), log = window.playLog ??= {modes: [], stopped: 0, resumed: 0, rejected: 0, fixed: 0, hidden: []};
   const tap = el => {
+    if (!el) throw new Error(`操作ボタンが見つからない: ${stage.dataset.mode}`);
     const r = el.getBoundingClientRect(), hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
     if (!el.contains(hit)) log.hidden.push(`${stage.dataset.mode}: ${el.textContent}`);
     for (const type of ['pointerdown', 'pointerup']) el.dispatchEvent(new PointerEvent(type, {bubbles: true}));
@@ -49,7 +50,8 @@ async function playUntil({until, touch, frames, careful}) {
     const alert = $('#alert'), tone = alert.hidden ? '' : alert.dataset.tone;
     if (careful && (tone === 'bad' || tone === 'ok')) { log[tone === 'bad' ? 'stopped' : 'resumed']++; press('s'); await pulse(2); continue; }
     if (cool > 0) cool--;
-    else if (['menu', 'tutorial', 'found_check', 'inspect'].includes(mode)) { press('Enter'); cool = 4; }
+    else if (['menu', 'tutorial', 'found_check'].includes(mode) ||
+      mode === 'inspect' && $('#hints button[data-key="Enter"]')) { press('Enter'); cool = 4; }
     else if (mode === 'found') {
       const [dx, dy] = $('.read').textContent.replaceAll('−', '-').match(/[-+][\d.]+/g).map(v => Math.round(v));
       for (let k = Math.abs(dx); careful && k > 0; k--) press(dx > 0 ? 'ArrowLeft' : 'ArrowRight');
@@ -72,10 +74,10 @@ async function playUntil({until, touch, frames, careful}) {
   return false;
 }
 
-async function open(browser, name, options, seed) {
+async function open(browser, name, options, seed, url = origin) {
   const page = await browser.newPage(options), errors = [], external = [];
   page.setDefaultTimeout(20000);
-  page.on('request', r => { if (!r.url().startsWith(origin) && !/^(data|blob):/.test(r.url())) external.push(r.url()); });
+  page.on('request', r => { if (!r.url().startsWith(url) && !/^(data|blob):/.test(r.url())) external.push(r.url()); });
   page.on('pageerror', e => errors.push(String(e)));
   page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
   await page.addInitScript(harness, seed);
@@ -96,7 +98,7 @@ async function open(browser, name, options, seed) {
     while (now() !== mode && performance.now() < end) await pulse(1);
     if (now() !== mode) throw new Error(`${mode} に着かない（${now()}）`);
   }, mode);
-  const boot = async () => { await page.goto(origin); await reach('menu'); };
+  const boot = async () => { await page.goto(url); await reach('menu'); };
   const close = async () => {
     assert.deepEqual(errors, []);
     assert.deepEqual(external, [], '外部への通信はしない');
@@ -140,6 +142,80 @@ async function fullRun(browser, touch) {
   assert.match(await page.locator('.best').innerText(), /最高評価: [SA]（1回完工）/);
   await t.close();
   console.log(`${name}: 通しプレイ OK`);
+}
+
+/** 小さいスマホでも、合いマーク点検中の強風を見て中止・再開できる。 */
+async function shortPhoneWind(browser) {
+  // この試験だけ、点検中の風速を制御する。配布ビルドにはテスト用入口を設けない。
+  const {createServer} = await import('vite');
+  const server = await createServer({
+    root: __dirname, configFile: false, server: {host: '127.0.0.1', port: 0},
+    plugins: [{name: 'marks-wind-fixture', enforce: 'pre',
+      transform(source, id) {
+        if (id !== path.join(__dirname, 'model.mjs')) return;
+        return source.replace('  speed(t) {', `  speed(t) {
+          if (document.querySelector('#stage')?.dataset.mode === 'marks' && window.testWind !== undefined) return window.testWind;`);
+      }}]
+  });
+  try {
+    await server.listen();
+    await playShortPhoneWind(browser, server.resolvedUrls.local[0]);
+  } finally { await server.close(); }
+}
+
+async function playShortPhoneWind(browser, url) {
+  const t = await open(browser, 'short-phone', {viewport: {width: 360, height: 600}, hasTouch: true, isMobile: true}, 1234567, url), {page} = t;
+  await t.boot();
+  assert(await page.evaluate(playUntil, {until: 'marks', touch: true, frames: 4500, careful: true}));
+  const wind = tone => page.evaluate(async tone => {
+    const alert = document.querySelector('#alert');
+    for (let i = 0; i < 1200; i++) {
+      if (!alert.hidden && alert.dataset.tone === tone) return;
+      await pulse(1, 100);
+    }
+    throw new Error(`風の表示が変わらない: ${tone}`);
+  }, tone);
+  const tapAt = async selector => {
+    const box = await page.locator(selector).boundingBox();
+    assert(box, selector);
+    const {x, y, width, height} = box;
+    assert(y >= 0 && y + height <= 600 && x >= 0 && x + width <= 360, `${selector}: ${JSON.stringify(box)}`);
+    const cx = x + width / 2, cy = y + height / 2;
+    assert(await page.evaluate(({selector, cx, cy}) => document.querySelector(selector).contains(document.elementFromPoint(cx, cy)), {selector, cx, cy}), `${selector}: タップできない`);
+    await page.touchscreen.tap(cx, cy);
+    await page.evaluate(() => pulse(3));
+  };
+  await page.evaluate(() => { window.testWind = 12; });
+  await wind('bad');
+  await tapAt('#alert');
+  assert(await page.locator('#stopped').isVisible(), '強風で中止');
+  await page.evaluate(() => { window.testWind = 4; });
+  await wind('ok');
+  await tapAt('#alert');
+  assert(await page.locator('#stopped').isHidden(), '風が収まったら再開');
+  // 実際の指のスワイプで、点検欄の最後のボルトまでたどり着けること。
+  const panel = page.locator('#panel');
+  const b = await panel.boundingBox();
+  assert(b.height > 110);
+  const cdp = await page.context().newCDPSession(page);
+  const x = b.x + b.width / 2, y = Math.floor(b.y + b.height - 15);
+  const touch = (type, y) => cdp.send('Input.dispatchTouchEvent', {type, touchPoints: type === 'touchEnd' ? [] : [{x, y}]});
+  for (let i = 0; i < 3; i++) {
+    await touch('touchStart', y);
+    for (let d = 10; d <= 100; d += 10) {
+      await touch('touchMove', y - d);
+      await page.waitForTimeout(16);
+    }
+    await touch('touchEnd', y - 100);
+    await page.waitForTimeout(280);
+  }
+  await tapAt('.faces > :last-child .bolt:last-child');
+  await page.evaluate(() => pulse(40));
+  assert(await page.locator('.faces > :last-child .bolt:last-child').evaluate(e => e.classList.contains('sel')), '最後のボルトを選べる');
+  await tapAt('#hints button[data-key=" "]');
+  await t.reach('inspect');
+  await t.close();
+  console.log('short-phone: 強風の中止・再開、最後のボルト、完了検査への遷移 OK');
 }
 
 /** 雑に遊ぶと、失敗が請求書に載る。 */
@@ -203,7 +279,7 @@ async function controls(browser) {
   const args = process.env.TOWER_SOFTWARE_GL ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : [];
   const browser = await chromium.launch({executablePath: process.env.TOWER_CHROMIUM || undefined, headless: true, args});
   try {
-    const results = await Promise.allSettled([fullRun(browser, false), fullRun(browser, true), sloppyRun(browser), controls(browser)]);
+    const results = await Promise.allSettled(process.env.TOWER_SHORT_PHONE_ONLY ? [shortPhoneWind(browser)] : [fullRun(browser, false), fullRun(browser, true), sloppyRun(browser), controls(browser), shortPhoneWind(browser)]);
     for (const r of results) if (r.status === 'rejected') { console.error(r.reason); process.exitCode = 1; }
   } finally { await browser.close(); }
 })();
