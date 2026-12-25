@@ -40,6 +40,12 @@ You give orders to robots, a self-driving crane and autonomous haul vehicles, ta
 
 A four-page tutorial comes first, and the bottom line of the screen always lists the keys you can use right now.
 
+## Browser edition
+
+The [web edition](web/) uses the desktop 3D site and structural members for the foundation-to-settlement game. It has keyboard and touch controls and can be hosted as static files with no player-side installation. For physics-based joint training, use the Python edition below.
+
+See the [web README](web/README.md) for local serving and tests.
+
 ## Install
 
 You need **Python 3.10–3.12**, git, and a computer with OpenGL (an ordinary laptop is fine; no GPU needed).
