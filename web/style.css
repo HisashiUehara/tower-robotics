@@ -165,3 +165,31 @@ th { font-weight: 500; text-align: left; color: var(--ink2); padding: .34em .6em
   [data-mode=marks] #hints :is(.pad, button[data-key="Enter"]) { display: none; }
   [data-mode=marks] .marks > p { display: block; }
 }
+
+/* 低い横画面でも、操作帯と内容に別々の行を確保する。 */
+@media (orientation: landscape) and (max-height: 540px) {
+  #stage:is([data-mode=marks], [data-mode=result]) #dock {
+    position: absolute;
+    inset: calc(var(--u) * 76) max(12px, env(safe-area-inset-right)) max(9px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    gap: 8px;
+    pointer-events: none;
+  }
+  #stage[data-mode=result] #dock { inset-block-start: calc(var(--u) * 18); }
+  #stage:is([data-mode=marks], [data-mode=result]) #dock > * { pointer-events: auto; }
+  [data-mode=marks] #alert {
+    position: static; transform: none; grid-row: 1; justify-self: end;
+    max-width: 100%; white-space: normal; min-height: 44px;
+  }
+  #stage:is([data-mode=marks], [data-mode=result]) #panel {
+    position: static; grid-row: 2; align-self: start;
+    max-height: 100%; min-height: 0; overflow: auto;
+    overscroll-behavior: contain; touch-action: pan-y;
+  }
+  [data-mode=marks] #panel { justify-self: end; max-width: 100%; }
+  #stage:is([data-mode=marks], [data-mode=result]) #hints { position: static; grid-row: 3; }
+}
+@media (orientation: landscape) and (max-height: 540px) and (pointer: coarse) {
+  [data-mode=marks] #hints :is(.pad, button[data-key="Enter"]) { display: none; }
+}

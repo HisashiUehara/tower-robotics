@@ -231,6 +231,66 @@ async function sloppyRun(browser) {
   console.log('sloppy: 失敗が精算に反映 OK');
 }
 
+/** 横向きの小型画面で、最後のボルトと控除後の支払額を読める。 */
+async function landscapeRun(browser) {
+  const t = await open(browser, 'landscape', {viewport: {width: 667, height: 375}, hasTouch: true, isMobile: true}, 77), {page} = t;
+  await t.boot();
+  const go = until => page.evaluate(playUntil, {until, touch: false, frames: 9000, careful: false}).then(ok => assert(ok, until));
+  const inView = selector => page.evaluate(selector => {
+    const el = document.querySelector(selector); if (!el) return false;
+    const r = el.getBoundingClientRect();
+    return r.top >= 0 && r.bottom <= innerHeight &&
+      el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+  }, selector);
+  const cdp = await page.context().newCDPSession(page);
+  const swipe = async down => {
+    const b = await page.locator('#panel').boundingBox(), x = Math.round(b.x + b.width / 3);
+    const hi = Math.max(0, Math.round(b.y)) + 22, lo = Math.min(285, Math.round(b.y + b.height)) - 18;
+    const from = down ? lo : hi, to = down ? hi : lo;
+    const touch = (type, y) => cdp.send('Input.dispatchTouchEvent', {type, touchPoints: type === 'touchEnd' ? [] : [{x, y}]});
+    await touch('touchStart', from);
+    for (let n = 1; n <= 10; n++) {
+      await touch('touchMove', from + (to - from) * n / 10);
+      await page.waitForTimeout(16);
+    }
+    await touch('touchEnd', to);
+    await page.waitForTimeout(210);
+  };
+  const reveal = async selector => {
+    for (let i = 0; i < 6 && !await inView(selector); i++) await swipe(true);
+    assert(await inView(selector), `${selector}: スワイプしても表示されない`);
+  };
+  const tap = async selector => {
+    assert(await inView(selector), `${selector}: タップできない`);
+    const b = await page.locator(selector).first().boundingBox();
+    await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2);
+    await page.evaluate(() => pulse(40));
+  };
+  await go('marks');
+  await page.evaluate(() => pulse(8));
+  const last = '.faces > :last-child .bolt:last-child';
+  await reveal(last);
+  assert.match(await page.locator(last).innerText(), /D4-b-上/);
+  await tap(last);
+  assert(await page.locator(`${last}.sel`).count(), '最後のボルトを選べる');
+  for (let i = 0; i < 6 && !await inView('.bolt:not(.marked)'); i++) await swipe(false);
+  const firstMissing = '.bolt:not(.marked)';
+  await reveal(firstMissing);
+  const missing = await page.locator(firstMissing).first().innerText();
+  await tap(firstMissing);
+  assert.match(await page.getByRole('button', {name: `${missing} マークあり`, exact: true}).getAttribute('class'), /marked/);
+  await go('result');
+  await page.evaluate(() => pulse(90));
+  const bill = await page.locator('table[aria-label=支払明細]').innerText();
+  for (const word of ['基礎の是正', '取付間違い', '締め忘れ', '強風']) assert(bill.includes(word), bill);
+  await reveal('.bill tfoot');
+  assert.match(await page.locator('.bill tfoot').innerText(), /お支払い\s+[\d,]+ 円/);
+  await tap('#hints .primary');
+  assert.equal(await t.mode(), 'menu');
+  await t.close();
+  console.log('landscape: 最後のボルト・締め直し、控除後の合計、タイトルへ戻る OK');
+}
+
 /** 実際のマウスとキーで、視点・一時停止・中断・音の切り替えを確かめる。 */
 async function controls(browser) {
   const t = await open(browser, 'controls', {viewport: {width: 1440, height: 900}}, 5), {page} = t, settle = n => page.evaluate(n => pulse(n), n);
@@ -279,7 +339,7 @@ async function controls(browser) {
   const args = process.env.TOWER_SOFTWARE_GL ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : [];
   const browser = await chromium.launch({executablePath: process.env.TOWER_CHROMIUM || undefined, headless: true, args});
   try {
-    const results = await Promise.allSettled(process.env.TOWER_SHORT_PHONE_ONLY ? [shortPhoneWind(browser)] : [fullRun(browser, false), fullRun(browser, true), sloppyRun(browser), controls(browser), shortPhoneWind(browser)]);
+    const results = await Promise.allSettled(process.env.TOWER_LANDSCAPE_ONLY ? [landscapeRun(browser)] : process.env.TOWER_SHORT_PHONE_ONLY ? [shortPhoneWind(browser)] : [fullRun(browser, false), fullRun(browser, true), sloppyRun(browser), controls(browser), shortPhoneWind(browser), landscapeRun(browser)]);
     for (const r of results) if (r.status === 'rejected') { console.error(r.reason); process.exitCode = 1; }
   } finally { await browser.close(); }
 })();
