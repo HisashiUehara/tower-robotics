@@ -482,7 +482,7 @@ class Job:
              (cid, pid) in self.checked and (cid, pid) in self.grounded],
             ["電線が一本もの", "なった" if self.one_piece else "なっていない", self.one_piece],
             ["延線金車（隣の確認）", "延線できる状態" if st.done else "未完了", st.done and not st.reworks],
-            ["2L との離隔（いちばん近づいた所）", "—" if mc == math.inf else f"{mc:.1f}m（安全 {lim}m）", mc >= lim],
+            ["2L との離隔（いちばん近づいた所）", "—" if mc == math.inf else f"{mc:.1f}m（安全 {lim:.1f}m）", mc >= lim],
             ["安全違反", f"{len(st.violations)}回", not st.violations],
             ["工期", f"{st.minutes:.0f}分（目標 {self.stage['contract']['deadline_min']}分）", st.minutes <= self.stage["contract"]["deadline_min"]],
         ]

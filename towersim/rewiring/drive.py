@@ -33,9 +33,7 @@ def drive(plan: dict, draws: list | None = None) -> Job:
     if not plan.get("unwind"):
         job.radio("巻け")
         wait(job, lambda j: not j.waiting_reply())
-        hold = job.line.c["hold_tension"]
         wait(job, lambda j: j.clamp_load <= 0 or j.neighbor != "巻け", wind_up=lambda j: j.neighbor == "巻け")
-        _ = hold
     if not plan.get("skip_neighbor"):
         job.radio("止め")
         wait(job, lambda j: not j.waiting_reply())
