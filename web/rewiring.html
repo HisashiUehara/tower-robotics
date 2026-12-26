@@ -22,7 +22,11 @@
     <button id="mute" title="音の入・切（M）"><kbd>M</kbd><span>音 入</span></button>
   </nav>
   <aside id="left" aria-label="工事の進み具合"><ol id="steps"></ol></aside>
+  <div id="next" role="status" aria-live="polite" hidden></div>
+  <div id="labels" aria-hidden="true"></div>
+  <ul id="legend" aria-label="線の色"></ul>
   <div id="toasts" role="status"></div>
+  <div id="decide" hidden></div>
   <div id="dock">
     <section id="panel" class="panel center" aria-live="off"><h2>既設線の張替</h2><p>現場を読み込み中…</p></section>
     <footer id="hints"></footer>

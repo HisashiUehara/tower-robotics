@@ -1,98 +1,252 @@
-// 張替の現場の3D表示。延線の表示（stringing-view.mjs）を流用し、1L・2L の電線、接地線、作業員、吊金車、
-// 延線金車、振れ止めロープを足す。見た目だけ。結果は rewiring-model.mjs のルールで決まる。
+// 張替の現場の3D表示（決定36〜40）。延線の表示（stringing-view.mjs）の地形・鉄塔を流用し、
+// 道具（ShapeScript → STL、tools3d.mjs）、1L・2L の電線、支持線と吊金車、径間の下の物と防護、作業の動きを足す。
+// 見た目だけ。結果は rewiring-model.mjs のルールで決まる。
 import * as T from 'three';
+import {byId} from './rewiring-model.mjs';
 import {StringingView} from './stringing-view.mjs';
 
-const LOOK = {live: [0x4a3a3a, .3], dead: [0x3a3f46, .3], target: [0x2f7bff, .36], earth: [0x37c46a, .12], sway: [0xff8a2a, .12]};
+// 線の見た目: 色と、実物の半径（遠くから見るときは太らせる）。電線＝太い濃灰、ワイヤ＝細い銀、ロープ＝細いオレンジ、曳行ロープ＝黄緑
+export const LINE_LOOK = {
+  live: {color: 0x8a3b3b, r: .014, name: '2L（送電中）'}, dead: {color: 0x3a3f46, r: .014, name: '1L（停止）'},
+  target: {color: 0x2f7bff, r: .016, name: '作業中の電線（1L上相）'}, support: {color: 0xd8dde3, r: .008, name: '支持線（ワイヤ）'},
+  tow: {color: 0x9be05a, r: .007, name: '曳行ロープ'}, wire: {color: 0xd8dde3, r: .006, name: 'ワイヤ'},
+  rope: {color: 0xff8a2a, r: .009, name: 'ロープ'}, earth: {color: 0x37c46a, r: .008, name: '接地線'}
+};
+export const FLIP_BLOCKS = [3, 4, 5]; // 反転する吊金車（真ん中の3台）
+const SLEEVE_AT = 60; // スリーブのある所（No.1 から m）
+const Y = new T.Vector3(0, 1, 0);
 const v3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
+const lerp = (a, b, k) => a + (b - a) * k;
+const clamp01 = k => Math.max(0, Math.min(1, k));
+
+function rodMatrix(a, b, r, m) {
+  const pa = v3(...a), pb = v3(...b), d = pb.clone().sub(pa), len = d.length();
+  const q = new T.Quaternion().setFromUnitVectors(Y, len ? d.clone().divideScalar(len) : Y);
+  return m.compose(pa.add(pb).multiplyScalar(.5), q, v3(r, len, r));
+}
 
 export class RewiringView extends StringingView {
-  constructor(canvas, line) {
+  constructor(canvas, line, tools) {
     super(canvas, line.site);
     this.line = line;
-    const rodGeo = new T.CylinderGeometry(1, 1, 1, 5);
-    for (const [id, [color, r]] of Object.entries(LOOK)) {
-      const mesh = new T.InstancedMesh(rodGeo, new T.MeshLambertMaterial({color}), 600);
-      mesh.count = 0;
-      mesh.frustumCulled = false;
-      this.scene.add(mesh);
-      this.rods[id] = {mesh, r};
-    }
+    this.tools = tools;
     for (const s of this.sheaves) s.visible = false;
-    const mat = c => new T.MeshLambertMaterial({color: c});
-    const wheel = new T.TorusGeometry(.7, .18, 6, 14).rotateY(Math.PI / 2);
-    this.hanger = new T.Group(); // 吊金車（吊金工法）
-    const hw = new T.Mesh(wheel, mat(0xffce54)), hook = new T.Mesh(new T.BoxGeometry(.2, .2, 1.4), mat(0xdde3ea));
-    hook.position.z = 1;
-    this.hanger.add(hw, hook);
-    this.worker = this.person.clone();
-    this.worker2 = this.person.clone();
-    this.worker.scale.setScalar(1.2);
-    this.worker2.scale.setScalar(1.2);
+    const geo = new T.CylinderGeometry(1, 1, 1, 6);
+    this.lineRods = Object.fromEntries(Object.entries(LINE_LOOK).map(([id, look]) => {
+      const mesh = new T.InstancedMesh(geo, new T.MeshLambertMaterial({color: look.color}), 800);
+      mesh.count = 0; mesh.frustumCulled = false;
+      this.scene.add(mesh);
+      return [id, mesh];
+    }));
+    this.#props();
+    this.under = new T.Group();
+    this.scene.add(this.under);
     this.overview();
   }
 
-  overview() { this.focus({target: [150, 0, 30], dist: 420, az: -55, el: 22}); }
+  #props() {
+    const t = this.tools;
+    this.blocks = Array.from({length: this.line.blocks()}, () => { const b = t.hanger(); this.scene.add(b); b.visible = false; return b; });
+    this.detector = t.detector();
+    this.lever = t.lever();
+    this.clamp = t.clamp();
+    this.sleeveClamps = [t.clamp(), t.clamp()];
+    this.endSheaves = [t.sheave1(), t.sheave1()];
+    this.spareSheave = t.sheave2();
+    for (const o of [this.detector, this.lever, this.clamp, ...this.sleeveClamps, ...this.endSheaves, this.spareSheave]) { o.visible = false; this.scene.add(o); }
+    this.workers = [this.person.clone(), this.person.clone(), this.person.clone()];
+    for (const w of this.workers) { w.scale.setScalar(1); w.visible = false; this.scene.add(w); }
+  }
 
-  /** 塔 No.1 の腕金を正面から（線の方向から）見る。 */
-  front() { this.focus({target: [0, 0, 38], dist: 70, az: 180, el: 6}); }
+  overview() { this.focus({target: [150, 0, 28], dist: 430, az: -55, el: 22}); }
 
-  /** 作業している 1L上相の付け根。 */
-  work() { this.focus({target: [0, 6, 42], dist: 34, az: -140, el: 14}); }
+  /** 右に操作の枠が出ている間は、注視点を画面の左寄りに描く（shift = 画面幅に対する割合）。 */
+  render(dt) {
+    const c = this.renderer.domElement, w = c.clientWidth, h = c.clientHeight;
+    if (this.shift && w && h) this.camera.setViewOffset(w, h, w * this.shift, 0, w, h);
+    else if (this.camera.view?.enabled) this.camera.clearViewOffset();
+    super.render(dt);
+  }
 
-  /** 径間の中央を、線の方向から（2L への振れが見える向き）。 */
-  span() { this.focus({target: [150, 0, 28], dist: 140, az: 180, el: 8}); }
+  get viewDist() { return this.cam.dist * this.user.zoom; }
 
-  /** 1径間のたるんだ電線。tension と風速 v で、たるみと横の振れが決まる。 */
-  catenary(cid, pid, mount, tension, v, factor = 1, n = 16) {
-    const a = this.line.point(0, cid, pid, mount), b = this.line.point(1, cid, pid, mount);
-    const [sw, dn] = this.line.blowout(tension, v), toward = this.line.stage.wind.toward;
-    const pts = [];
-    for (let i = 0; i <= n; i++) {
-      const t = i / n, k = 4 * t * (1 - t);
-      pts.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t + toward * sw * factor * k, a[2] + (b[2] - a[2]) * t - dn * k]);
+  /** 遠くから見るときに道具を大きく見せる倍率。 */
+  get toolScale() { return Math.max(1, Math.min(5, this.viewDist / 30)); }
+
+  // ---------------------------------------------------------------- 径間の下の物
+  setPlace(place, protect) {
+    this.under.clear();
+    const mat = c => new T.MeshLambertMaterial({color: c}), g = (x, y) => this.site.ground(x, y);
+    for (const u of byId(this.line.stage.places, place).under) {
+      const x = u.at, y0 = 7;
+      if (u.kind === 'road') this.#box([u.width, 70, .3], [x, 5, g(x, 5) + .15], 0x6d6a64);
+      if (u.kind === 'field') this.#box([u.width, 60, .1], [x, 10, g(x, 10) + .05], 0x8fb35a);
+      if (u.kind === 'house') {
+        this.#box([u.width, 10, u.height - 2.5], [x, y0 + 3, g(x, y0) + (u.height - 2.5) / 2], 0xe9e1d2);
+        const roof = new T.Mesh(new T.ConeGeometry(8.4, 2.5, 4).rotateX(Math.PI / 2).rotateZ(Math.PI / 4), mat(0x8a4b3a));
+        roof.position.set(x, y0 + 3, g(x, y0) + u.height - 1.25);
+        this.under.add(roof);
+      }
+      if (u.kind === 'line') {
+        for (const py of [-14, 26]) this.#box([.35, .35, u.height + 1], [x, py, g(x, py) + (u.height + 1) / 2], 0x9a8f80);
+        this.#box([.08, 40, .08], [x, 6, g(x, 6) + u.height], 0x30343a);
+      }
+      if (protect && u.kind !== 'field') this.#guard(u, x, y0);
     }
+  }
+
+  #box(size, pos, color) {
+    const m = new T.Mesh(new T.BoxGeometry(...size), new T.MeshLambertMaterial({color}));
+    m.position.set(...pos);
+    this.under.add(m);
+    return m;
+  }
+
+  /** 防護（足場・ネット）: 物の両脇に足場、上に網。 */
+  #guard(u, x, y0) {
+    const top = u.height + 2.5, z0 = this.site.ground(x, y0);
+    for (const dx of [-u.width / 2 - 3, u.width / 2 + 3]) for (const dy of [-6, 6])
+      this.#box([.15, .15, top], [x + dx, y0 + dy, z0 + top / 2], 0xc9ccd1);
+    const net = new T.Mesh(new T.PlaneGeometry(u.width + 6, 12), new T.MeshLambertMaterial({color: 0x6fd36f, transparent: true, opacity: .45, side: T.DoubleSide}));
+    net.position.set(x, y0, z0 + top);
+    this.under.add(net);
+  }
+
+  // ---------------------------------------------------------------- 電線の形
+  /** 1径間の電線（放物線）。sag と横の振れ swing。 */
+  curve(cid, pid, sag, swing = 0, n = 24) {
+    const a = this.line.point(0, cid, pid), b = this.line.point(1, cid, pid), toward = this.line.stage.wind.toward;
+    return Array.from({length: n + 1}, (_, i) => {
+      const t = i / n, k = 4 * t * (1 - t);
+      return [lerp(a[0], b[0], t), lerp(a[1], b[1], t) + toward * swing * k, lerp(a[2], b[2], t) - sag * k];
+    });
+  }
+
+  blockPos(i, sag, swing) {
+    const pts = this.curve('1L', '上相', sag, swing, this.blocks.length + 1);
+    const p = pts[i + 1];
+    return [p[0], p[1], p[2] + .6];
+  }
+
+  /** 状態 s を描く。s: {job, step, k（見せる工程の進み）, flipAngle（吊金車ごとの角度）} */
+  draw(s) {
+    const j = s.job, segs = [], c = this.line.c, stage = this.line.stage, tgt = stage.target;
+    const v = j.wind(), scale = Math.max(1, this.viewDist / 40);
+    const poly = (pts, id) => { for (let i = 0; i < pts.length - 1; i++) segs.push([pts[i], pts[i + 1], id]); };
+    const holdSag = this.line.sag(c.hold_tension);
+    for (const circ of stage.circuits) for (const ph of stage.phases) {
+      if (circ.id === tgt.circuit && ph.id === tgt.phase) continue;
+      poly(this.curve(circ.id, ph.id, holdSag, this.line.swing(holdSag, v)), circ.live ? 'live' : 'dead');
+    }
+    this.#target(s, poly, segs);
+    this.#tools(s, segs);
+    this.#lines(segs, scale);
+  }
+
+  #target(s, poly, segs) {
+    const j = s.job, c = this.line.c, slack = !['safety', 'rig', 'deploy', 'release'].includes(j.step);
+    const hanging = j.st.method === 'hanging', sag = slack ? j.sag() : this.line.sag(c.hold_tension);
+    const swing = this.line.swing(sag, j.wind()) * j.ropeFactor();
+    const showBlocks = hanging && (j.step !== 'deploy' || s.k > 0) && j.step !== 'safety' && j.step !== 'rig';
+    if (hanging && showBlocks) {
+      const supSag = this.line.sag(c.hold_tension), supSwing = this.line.swing(supSag, j.wind()) * j.ropeFactor();
+      const sup = this.curve('1L', '上相', supSag, supSwing).map(p => [p[0], p[1], p[2] + .6]);
+      poly(sup, 'support');
+      if (!slack) poly(this.curve('1L', '上相', supSag, supSwing), 'target');
+      else poly(this.#riding(sup, s), 'target');
+    } else poly(this.curve('1L', '上相', sag, swing), 'target');
+  }
+
+  /** 吊金車に乗った電線: 吊金車の下の滑車を通る。反転した吊金車の所では垂れ下がる。 */
+  #riding(sup, s) {
+    const n = this.blocks.length, pts = [], a = this.line.point(0, '1L', '上相'), b = this.line.point(1, '1L', '上相');
+    const drop = .49 * this.toolScale + .6;
+    pts.push(a);
+    for (let i = 0; i < n; i++) {
+      const t = (i + 1) / (n + 1), p = sup[Math.round(t * (sup.length - 1))], angle = s.flipAngle?.[i] ?? 0;
+      pts.push([p[0], p[1], p[2] - drop - 6 * (angle / Math.PI)]);
+    }
+    pts.push(b);
     return pts;
   }
 
-  /** 張替の様子を描く。s: Job の状態を見た目に直したもの。 */
-  draw(s) {
-    const segs = [], c = this.line.c, tgt = this.line.stage.target;
-    const poly = (pts, id) => { for (let i = 0; i < pts.length - 1; i++) segs.push([pts[i], pts[i + 1], id]); };
-    for (const circ of this.line.stage.circuits) for (const ph of this.line.stage.phases) {
-      const isTarget = circ.id === tgt.circuit && ph.id === tgt.phase;
-      const tension = isTarget ? s.tension : c.hold_tension;
-      const mount = isTarget && s.mount ? s.mount : 'arm_tip';
-      poly(this.catenary(circ.id, ph.id, mount, tension, s.wind, isTarget ? s.factor : 1), circ.live ? 'live' : isTarget ? 'target' : 'dead');
+  #tools(s, segs) {
+    const j = s.job, sc = this.toolScale, tip = this.line.point(0, '1L', '上相'), k = s.k ?? 1, step = j.step;
+    const put = (o, at, rot = 0) => { o.visible = Boolean(at); if (at) { o.position.set(...at); o.rotation.set(rot, 0, 0); o.scale.setScalar(this.workers.includes(o) ? 1 : sc); } };
+    // 検電・接地: 検電器が電線に近づき、先が光る。接地線が付く
+    const det = step === 'safety' ? k : 0;
+    put(this.detector, step === 'safety' ? [tip[0] + 1.2, tip[1] - .4, tip[2] - 3.2 + det * .9] : null);
+    if (step === 'safety') this.detector.children[1].material.emissive.setHex(det > .5 ? 0x18c040 : 0x0a2a10);
+    if (step !== 'safety' || k > .6) segs.push([[tip[0] + .5, tip[1], tip[2]], [tip[0] - .4, tip[1] - 3.3, tip[2] - .5], 'earth']);
+    // 作業員: 腕金の上と、電線の上
+    const w0 = this.workers[0], w1 = this.workers[1];
+    put(w0, [tip[0] - .3, tip[1] - 1, tip[2] + 1.3]);
+    const onLine = !['safety'].includes(step) && !j.over;
+    put(w1, onLine ? [tip[0] + 2.2, tip[1], tip[2] + .1] : null);
+    this.workers[2].visible = false;
+    // レバーとクランプ（クランプは解体まで）
+    const beforeOff = ['safety', 'rig', 'deploy', 'release'].includes(step);
+    const leverOn = step !== 'safety' && (beforeOff || step === 'sleeve');
+    put(this.lever, leverOn ? [tip[0] + 1.6, tip[1], tip[2] - .35] : null);
+    if (leverOn) segs.push([[tip[0] + .2, tip[1], tip[2] + .1], [tip[0] + 1.5, tip[1], tip[2] - .2], 'wire']);
+    put(this.clamp, beforeOff ? [tip[0] + .05, tip[1], tip[2]] : null);
+    if (this.clamp.visible) this.clamp.rotation.z = Math.PI; // つかむ所を電線の側へ
+    // 吊金車: 展開の動き（No.1 から順に滑り出る）、反転の角度
+    const hanging = j.st.method === 'hanging', show = hanging && !['safety', 'rig'].includes(step);
+    const swing = this.line.swing(this.line.sag(this.line.c.hold_tension), j.wind()) * j.ropeFactor();
+    const n = this.blocks.length;
+    this.blocks.forEach((b, i) => {
+      const reach = step === 'deploy' ? clamp01(k * (n + 2) - (n - 1 - i)) : 1; // 遠くへ行く吊金車から順に滑り出る
+      const p = this.blockPos(i, this.line.sag(this.line.c.hold_tension), swing), x = lerp(tip[0], p[0], reach);
+      put(b, show && reach > 0 ? [x, p[1], this.#supZ(x)] : null, s.flipAngle?.[i] ?? 0);
+    });
+    if (step === 'deploy') segs.push([[tip[0], tip[1], tip[2] + .6], [k * this.line.span, tip[1], this.#supZ(k * this.line.span)], 'tow']);
+    // スリーブの所: 処理が進むとクランプが両側に入る
+    const sp = this.#targetAt(SLEEVE_AT, s);
+    const sleeveK = step === 'sleeve' ? j.progress : ['mount', 'done'].includes(step) ? 1 : 0;
+    put(this.sleeveClamps[0], sleeveK > .3 ? [sp[0] - .5, sp[1], sp[2]] : null);
+    put(this.sleeveClamps[1], sleeveK > .7 ? [sp[0] + .5, sp[1], sp[2]] : null);
+    if (sleeveK > .7) this.sleeveClamps[1].rotation.z = Math.PI;
+    put(this.workers[2], step === 'sleeve' && !j.over ? [sp[0], sp[1], sp[2] + .2] : null);
+    // 延線金車（アーム先、両端）
+    for (const [n, sh] of this.endSheaves.entries()) {
+      const p = this.line.point(n, '1L', '上相');
+      put(sh, ['mount', 'done'].includes(step) ? [p[0], p[1], p[2] - .1] : null);
+      if (sh.visible) sh.children[0].material.emissive.setHex(j.inserted ? 0x6a5000 : 0);
     }
-    // 接地線: 掛かる点から塔の脚へ
-    for (const key of s.grounded) {
-      const [cid, pid] = key.split('|');
-      const p = this.line.point(0, cid, pid);
-      segs.push([p, [0, Math.sign(p[1]) * 2.6, p[2] - 4], 'earth']);
+    put(this.spareSheave, step === 'rig' ? [tip[0] - .5, tip[1] - 1.2, tip[2] + 1.0] : null);
+  }
+
+  #supZ(x) {
+    const a = this.line.point(0, '1L', '上相'), b = this.line.point(1, '1L', '上相'), t = x / this.line.span;
+    return lerp(a[2], b[2], t) + .6 - 4 * this.line.sag(this.line.c.hold_tension) * t * (1 - t);
+  }
+
+  #targetAt(at, s) {
+    const j = s.job, t = at / this.line.span, a = this.line.point(0, '1L', '上相'), b = this.line.point(1, '1L', '上相');
+    const slack = !['safety', 'rig', 'deploy', 'release'].includes(j.step);
+    const sag = slack ? j.sag() : this.line.sag(this.line.c.hold_tension);
+    const sw = this.line.swing(sag, j.wind()) * j.ropeFactor() * 4 * t * (1 - t) * this.line.stage.wind.toward;
+    return [lerp(a[0], b[0], t), lerp(a[1], b[1], t) + sw, lerp(a[2], b[2], t) - 4 * sag * t * (1 - t)];
+  }
+
+  #lines(segs, scale) {
+    const m = new T.Matrix4();
+    for (const mesh of Object.values(this.lineRods)) mesh.count = 0;
+    for (const [a, b, id] of segs) {
+      const mesh = this.lineRods[id];
+      if (mesh.count >= 800) continue;
+      mesh.setMatrixAt(mesh.count++, rodMatrix(a, b, LINE_LOOK[id].r * scale * (id === 'live' || id === 'dead' || id === 'target' ? 1.4 : 1), m));
     }
-    // 振れ止めロープ: 径間の中央から 1L 側の地面へ
-    if (s.sway > 0) {
-      const mid = this.catenary(tgt.circuit, tgt.phase, s.mount || 'arm_tip', s.tension, s.wind, s.factor)[8];
-      const g = [mid[0], mid[1] + 45, this.site.ground(mid[0], mid[1] + 45) + .5];
-      segs.push([g, [g[0] + (mid[0] - g[0]) * s.sway, g[1] + (mid[1] - g[1]) * s.sway, g[2] + (mid[2] - g[2]) * s.sway], 'sway']);
-    }
-    this.setLines(segs);
-    // 作業員: 電線の上（No.1 の近く）と、腕金の上
-    const near = this.catenary(tgt.circuit, tgt.phase, s.mount || 'arm_tip', s.tension, s.wind, s.factor, 60)[1];
-    this.show(this.worker, s.onLine ? [near[0], near[1], near[2] + .3] : null);
-    const p0 = this.line.point(0, tgt.circuit, tgt.phase);
-    this.show(this.worker2, s.crew ? [p0[0], p0[1] - 1.2, p0[2] + 1.4] : null);
-    // 吊金車（吊金工法のときだけ）。反転すると逆さになる
-    if (s.hanger) {
-      const at = this.catenary(tgt.circuit, tgt.phase, 'arm_tip', s.tension, s.wind, s.factor, 60)[3];
-      this.show(this.hanger, [at[0], at[1], at[2] + .9]);
-      this.hanger.rotation.x = s.flipped ? Math.PI * .9 : 0;
-    } else this.show(this.hanger, null);
-    // 延線金車（工程5で置いた場所）
-    const sh = this.sheaves[0];
-    sh.visible = Boolean(s.mount);
-    if (s.mount) sh.position.copy(v3(...this.line.point(0, tgt.circuit, tgt.phase, s.mount)).add(v3(0, 0, .9)));
-    sh.material.emissive.setHex(s.inserted ? 0x8a6a00 : 0);
+    for (const mesh of Object.values(this.lineRods)) mesh.instanceMatrix.needsUpdate = true;
+  }
+
+  /** ラベルを出す場所。 */
+  anchor(id) {
+    const tip = this.line.point(0, '1L', '上相');
+    const at = {detector: this.detector, lever: this.lever, clamp: this.clamp, hanger: this.blocks[4], sheave1: this.endSheaves[0], earth: null};
+    if (id === 'earth') return [tip[0], tip[1] - 2, tip[2] - .3];
+    const o = at[id];
+    return o ? [o.position.x, o.position.y, o.position.z + .8 * this.toolScale] : tip;
   }
 }
