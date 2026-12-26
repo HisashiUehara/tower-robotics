@@ -1,0 +1,70 @@
+{
+  "name": "1径間の張替（1L上相）",
+  "note": "ゲーム用の簡略な現場。単位はメートル・分（作業時間）・秒（突風などの出来事）・円・N。1L は +y 側（停止）、2L は −y 側（送電中）。",
+  "tower": "towers/standard_50m.json",
+  "towers": [
+    {"id": "No.1", "x": 0, "y": 0},
+    {"id": "No.2", "x": 300, "y": 0}
+  ],
+  "sheave": {"arm_index": 2, "side": 1, "tip_inset": 0.3, "drop": 1.2},
+  "map": {"x": [-160, 460], "y": [-220, 220]},
+  "ground": {"hills": [{"x": 150, "y": -130, "h": 10, "r": 120}]},
+  "features": [
+    {"type": "forest", "name": "杉林", "height": 16, "points": [[70, 50], [230, 45], [240, 170], [60, 175]]}
+  ],
+  "clearance": {"road": 6, "river": 3, "forest": 0, "ground": 1},
+  "sites": {"west": [], "east": []},
+  "lines": [{"id": "conductor", "name": "電線", "w": 16.0, "back_tension": 20000}],
+  "circuits": [
+    {"id": "1L", "name": "第1回線", "side": 1, "live": false},
+    {"id": "2L", "name": "第2回線", "side": -1, "live": true}
+  ],
+  "phases": [
+    {"id": "上相", "arm_index": 2},
+    {"id": "中相", "arm_index": 1},
+    {"id": "下相", "arm_index": 0}
+  ],
+  "target": {"circuit": "1L", "phase": "上相"},
+  "conductor": {"w": 16.0, "diameter": 0.0285, "hold_tension": 20000, "work_tension": 6000, "drop": 1.2},
+  "mounts": [
+    {"id": "arm_tip", "name": "アーム先", "inset": 0.3},
+    {"id": "post_base", "name": "ポスト元", "inset": 6.0}
+  ],
+  "methods": [
+    {"id": "hanging", "name": "吊金工法", "flips": true, "extra_min": 0},
+    {"id": "sheave", "name": "延線金車工法", "flips": false, "extra_min": 15}
+  ],
+  "tools": [
+    {"id": "lever", "name": "カムアロング＋3tレバー"},
+    {"id": "single", "name": "一輪金車"},
+    {"id": "double", "name": "二輪金車"}
+  ],
+  "wind_capacity": 29400,
+  "live": {"voltage": "154kV（ゲーム用）", "clearance": 4.0, "warn": 7.0},
+  "wind": {"base": 4, "stop": 10, "air": 1.2, "cd": 1.0, "toward": -1},
+  "gusts": {
+    "flip": {"peak": 13, "rise_s": 5, "hold_s": 10, "fall_s": 8, "flip_wind": 9, "fix_max_wind": 7, "fix_limit_s": 40},
+    "swing": {"peak": 24, "rise_s": 8, "hold_s": 10, "fall_s": 8}
+  },
+  "countermeasures": {
+    "rope": {"name": "振れ止めロープ", "factor": 0.45, "rig_s": 4, "yen": 60000},
+    "monitor": {"name": "監視員", "yen": 40000, "lead_s": 5},
+    "wind_up_rate": 2500,
+    "secure_s": 4
+  },
+  "release": {"wind_up_rate": 1500, "done_ratio": 0.05},
+  "radio": {"reply_s": 1.5, "mishear_chance": 0.25,
+            "mishear": {"巻け": "緩め", "緩め": "巻け", "止め": "巻け", "よし": "止め"}},
+  "minutes": {
+    "check": 5, "ground": 10, "rig": 25, "radio": 1, "clamp_off": 15,
+    "cut": 10, "clamp": 12, "wire": 8, "mount": 20, "insert": 15,
+    "fix_fail": 1, "not_one_piece": 30, "unseated": 40
+  },
+  "time_scale": 0.5,
+  "contract": {
+    "payout": 1800000, "deadline_min": 200,
+    "early_yen_per_min": 2000, "early_cap": 0.15, "late_yen_per_min": 6000, "late_cap": 0.5,
+    "crew_yen_per_min": 3000, "violation_rate": 0.15, "accident_rate": 0.30,
+    "rank": [["S", 0.6], ["A", 0.5], ["B", 0.4], ["C", 0.25], ["D", -1000000000]]
+  }
+}
