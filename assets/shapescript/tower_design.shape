@@ -1006,7 +1006,7 @@ hull {
 }
 hull {
     sphere {
-        position 1.3 32.0 -1.3
+        position 1.268 32.0 -1.268
         size 0.1
     }
     sphere {
@@ -1016,7 +1016,7 @@ hull {
 }
 hull {
     sphere {
-        position 1.3 32.0 1.3
+        position 1.268 32.0 1.268
         size 0.1
     }
     sphere {
@@ -1026,17 +1026,17 @@ hull {
 }
 hull {
     sphere {
-        position 1.3 32.0 -0.0
+        position 1.268 32.0 -0.0
         size 0.08
     }
     sphere {
-        position 1.3 33.5 -0.0
+        position 1.243 33.5 -0.0
         size 0.08
     }
 }
 hull {
     sphere {
-        position 1.3 33.5 -0.0
+        position 1.243 33.5 -0.0
         size 0.08
     }
     sphere {
@@ -1046,7 +1046,7 @@ hull {
 }
 hull {
     sphere {
-        position -1.3 32.0 -1.3
+        position -1.268 32.0 -1.268
         size 0.1
     }
     sphere {
@@ -1056,7 +1056,7 @@ hull {
 }
 hull {
     sphere {
-        position -1.3 32.0 1.3
+        position -1.268 32.0 1.268
         size 0.1
     }
     sphere {
@@ -1066,17 +1066,17 @@ hull {
 }
 hull {
     sphere {
-        position -1.3 32.0 -0.0
+        position -1.268 32.0 -0.0
         size 0.08
     }
     sphere {
-        position -1.3 33.5 -0.0
+        position -1.243 33.5 -0.0
         size 0.08
     }
 }
 hull {
     sphere {
-        position -1.3 33.5 -0.0
+        position -1.243 33.5 -0.0
         size 0.08
     }
     sphere {
@@ -1086,7 +1086,7 @@ hull {
 }
 hull {
     sphere {
-        position 1.3 38.0 -1.3
+        position 1.17 38.0 -1.17
         size 0.1
     }
     sphere {
@@ -1096,7 +1096,7 @@ hull {
 }
 hull {
     sphere {
-        position 1.3 38.0 1.3
+        position 1.17 38.0 1.17
         size 0.1
     }
     sphere {
@@ -1106,17 +1106,17 @@ hull {
 }
 hull {
     sphere {
-        position 1.3 38.0 -0.0
+        position 1.17 38.0 -0.0
         size 0.08
     }
     sphere {
-        position 1.3 39.5 -0.0
+        position 1.146 39.5 -0.0
         size 0.08
     }
 }
 hull {
     sphere {
-        position 1.3 39.5 -0.0
+        position 1.146 39.5 -0.0
         size 0.08
     }
     sphere {
@@ -1126,7 +1126,7 @@ hull {
 }
 hull {
     sphere {
-        position -1.3 38.0 -1.3
+        position -1.17 38.0 -1.17
         size 0.1
     }
     sphere {
@@ -1136,7 +1136,7 @@ hull {
 }
 hull {
     sphere {
-        position -1.3 38.0 1.3
+        position -1.17 38.0 1.17
         size 0.1
     }
     sphere {
@@ -1146,17 +1146,17 @@ hull {
 }
 hull {
     sphere {
-        position -1.3 38.0 -0.0
+        position -1.17 38.0 -0.0
         size 0.08
     }
     sphere {
-        position -1.3 39.5 -0.0
+        position -1.146 39.5 -0.0
         size 0.08
     }
 }
 hull {
     sphere {
-        position -1.3 39.5 -0.0
+        position -1.146 39.5 -0.0
         size 0.08
     }
     sphere {
@@ -1166,7 +1166,7 @@ hull {
 }
 hull {
     sphere {
-        position 1.3 44.0 -1.3
+        position 1.073 44.0 -1.073
         size 0.1
     }
     sphere {
@@ -1176,7 +1176,7 @@ hull {
 }
 hull {
     sphere {
-        position 1.3 44.0 1.3
+        position 1.073 44.0 1.073
         size 0.1
     }
     sphere {
@@ -1186,17 +1186,17 @@ hull {
 }
 hull {
     sphere {
-        position 1.3 44.0 -0.0
+        position 1.073 44.0 -0.0
         size 0.08
     }
     sphere {
-        position 1.3 45.5 -0.0
+        position 1.048 45.5 -0.0
         size 0.08
     }
 }
 hull {
     sphere {
-        position 1.3 45.5 -0.0
+        position 1.048 45.5 -0.0
         size 0.08
     }
     sphere {
@@ -1206,7 +1206,7 @@ hull {
 }
 hull {
     sphere {
-        position -1.3 44.0 -1.3
+        position -1.073 44.0 -1.073
         size 0.1
     }
     sphere {
@@ -1216,7 +1216,7 @@ hull {
 }
 hull {
     sphere {
-        position -1.3 44.0 1.3
+        position -1.073 44.0 1.073
         size 0.1
     }
     sphere {
@@ -1226,17 +1226,17 @@ hull {
 }
 hull {
     sphere {
-        position -1.3 44.0 -0.0
+        position -1.073 44.0 -0.0
         size 0.08
     }
     sphere {
-        position -1.3 45.5 -0.0
+        position -1.048 45.5 -0.0
         size 0.08
     }
 }
 hull {
     sphere {
-        position -1.3 45.5 -0.0
+        position -1.048 45.5 -0.0
         size 0.08
     }
     sphere {

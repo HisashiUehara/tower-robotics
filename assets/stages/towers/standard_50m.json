@@ -1,0 +1,26 @@
+{
+  "name": "標準鉄塔 50m級（腕金6つ）",
+  "note": "ゲーム用の簡略な設計。単位はメートル。z は上向き、塔の中心が原点。",
+  "dimensions": {
+    "base_width": 8.0,
+    "waist_width": 2.6,
+    "body_height": 30.0,
+    "panels": 6,
+    "top_leg_height": 46.0,
+    "top_width_ratio": 0.8,
+    "peak_height": 50.0,
+    "arm_levels": [32.0, 38.0, 44.0],
+    "arm_length": 6.0,
+    "arm_post_height": 1.5
+  },
+  "member_radius": {
+    "leg": 0.11,
+    "horizontal": 0.06,
+    "brace": 0.045,
+    "top_leg": 0.09,
+    "arm_chord": 0.05,
+    "arm_web": 0.04,
+    "peak": 0.05
+  },
+  "erection_order": ["leg", "horizontal", "brace"]
+}

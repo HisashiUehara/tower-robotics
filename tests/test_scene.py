@@ -52,3 +52,43 @@ def test_erection_sets_the_block_on_the_tower():
     assert max(p[2] for p in path) > er.z0 + 3  # lifted clear of the stub before setting down
     for name in ("rack", "jig_1", "jig_2", "support_stand"):  # collision shapes are not drawn
         assert model.geom(name).group[0] == 3
+
+
+def _on_segment(p, a, b, tol=1e-6):
+    p, a, b = (np.asarray(v, dtype=float) for v in (p, a, b))
+    t = np.dot(p - a, b - a) / np.dot(b - a, b - a)
+    return 0.0 <= t <= 1.0 and np.linalg.norm(a + t * (b - a) - p) < tol
+
+
+def test_tower_has_six_crossarms_three_per_side():
+    d = build_design()
+    tips = {(m.p2[0], m.p2[2]) for m in d.members if m.kind == "arm" and abs(m.p2[0]) > d.waist_width}
+    assert len(tips) == 6
+    assert sorted(z for x, z in tips if x > 0) == sorted(z for x, z in tips if x < 0) == list(d.arm_levels)
+    assert len(d.members) == 128
+
+
+def test_crossarm_roots_sit_on_the_top_section_legs():
+    """Each arm's chord roots lie on a leg, its post root on the face between two legs."""
+    d = build_design()
+    legs = [m for m in d.members if m.kind == "leg" and m.level == d.panels]
+    faces = [(legs[k], legs[(k + 1) % 4]) for k in range(4)]
+    for m in (m for m in d.members if m.kind == "arm"):
+        root = m.p1
+        if abs(root[1]) > 1e-9:  # chord: starts at a leg
+            assert any(_on_segment(root, leg.p1, leg.p2) for leg in legs), root
+        elif abs(abs(m.p2[0]) - abs(root[0])) < 0.5:  # post: on the face plane at y=0
+            mid = [((a.p1[0] + b.p1[0]) / 2, 0.0, a.p1[2]) for a, b in faces]
+            top = [((a.p2[0] + b.p2[0]) / 2, 0.0, a.p2[2]) for a, b in faces]
+            assert any(_on_segment(root, lo, hi) for lo, hi in zip(mid, top)), root
+
+
+def test_tower_numbers_come_from_the_stage_json():
+    from towersim.scene.tower import load_spec
+
+    spec = load_spec()
+    spec["dimensions"]["panels"] = 4
+    spec["dimensions"]["arm_levels"] = [32.0]
+    d = build_design(spec)
+    assert d.panels == 4 and len([m for m in d.members if m.kind == "arm"]) == 8
+    assert load_spec()["dimensions"]["panels"] == 6  # the file itself is untouched
