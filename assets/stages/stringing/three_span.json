@@ -1,0 +1,78 @@
+{
+  "name": "3径間の新線延線（山すその現場）",
+  "note": "ゲーム用の簡略な現場。単位はメートル・分（実際の作業時間）・円・N。線は +x 方向に No.1 → No.4。",
+  "tower": "towers/standard_50m.json",
+  "towers": [
+    {"id": "No.1", "x": 0, "y": 0},
+    {"id": "No.2", "x": 260, "y": 0},
+    {"id": "No.3", "x": 500, "y": 0},
+    {"id": "No.4", "x": 780, "y": 0}
+  ],
+  "sheave": {"arm_index": 2, "side": 1, "tip_inset": 0.3, "drop": 1.2},
+  "map": {"x": [-220, 1020], "y": [-260, 260]},
+  "ground": {
+    "hills": [
+      {"x": 130, "y": 120, "h": 18, "r": 90},
+      {"x": 640, "y": -60, "h": 22, "r": 120},
+      {"x": 900, "y": 150, "h": 14, "r": 80},
+      {"x": -170, "y": 40, "h": 12, "r": 70}
+    ]
+  },
+  "features": [
+    {"type": "road", "name": "県道", "width": 7, "points": [[-220, -170], [120, -150], [178, 43], [200, 260]]},
+    {"type": "road", "name": "林道", "width": 4, "points": [[760, -260], [860, -140], [900, -40]]},
+    {"type": "river", "name": "川", "width": 16, "points": [[360, -260], [380, -60], [350, 80], [390, 260]],
+     "crossings": [{"name": "橋", "x": 375, "y": -110, "extra_min": 0}, {"name": "浅瀬", "x": 366, "y": 150, "extra_min": 3}]},
+    {"type": "field", "name": "水田（立入禁止）", "points": [[40, -50], [150, -50], [150, 45], [40, 45]]},
+    {"type": "forest", "name": "杉林", "height": 16, "points": [[40, 60], [140, 55], [150, 170], [50, 180]]},
+    {"type": "forest", "name": "雑木林", "height": 14, "points": [[560, -90], [730, -100], [740, 70], [590, 80]]},
+    {"type": "cliff", "name": "崖", "points": [[560, -200], [720, -200], [720, -130], [560, -130]]}
+  ],
+  "clearance": {"road": 6, "river": 3, "forest": 0, "ground": 1},
+  "sites": {
+    "west": [
+      {"id": "W1", "name": "県道わきの空き地", "x": -110, "y": -150, "land_yen": 60000},
+      {"id": "W2", "name": "尾根の上", "x": -150, "y": 35, "land_yen": 40000}
+    ],
+    "east": [
+      {"id": "E1", "name": "林道の終点", "x": 905, "y": -25, "land_yen": 50000},
+      {"id": "E2", "name": "牧草地", "x": 990, "y": 130, "land_yen": 90000}
+    ]
+  },
+  "site_rules": {
+    "truck_reach_m": 30,
+    "setup_min": 25, "setup_min_per_slope": 300,
+    "haul_yen": 80000, "haul_yen_per_m": 200, "offroad_yen": 90000, "offroad_setup_min": 10,
+    "deflection_limit_deg": 45, "guy_yen": 150000, "guy_min": 25
+  },
+  "lines": [
+    {"id": "rope6", "name": "6mmロープ", "w": 0.3, "back_tension": 1500},
+    {"id": "wire10", "name": "10mmワイヤ", "w": 4.0, "back_tension": 6000},
+    {"id": "conductor", "name": "新線", "w": 16.0, "back_tension": 14000}
+  ],
+  "pull": {
+    "capacity": 24000, "speed_max": 60, "speed_step": 5,
+    "drag": 120, "sheave_mu": 0.03, "deflection_mu": 0.25,
+    "lag": 0.010, "lag_floor": 0.4,
+    "snag_speed": 20, "snag_window": 3, "snag_min": 6,
+    "overload_min": 4,
+    "contact_min": 3, "repair_yen": 220000
+  },
+  "rope": {
+    "walk_speed": 18, "forest_factor": 0.5, "slope_factor": 4, "max_slope": 0.45,
+    "crossing_reach": 12, "sample_m": 2,
+    "risk_base": 0.03, "risk_per_forest_m": 0.002, "risk_dev_free_m": 50, "risk_per_dev_m": 0.0025, "risk_max": 0.85,
+    "tangle_min": 10, "watch_yen": 25000,
+    "drone_yen": 220000, "drone_span_min": 12, "drone_wind_limit": 8, "drone_miss_chance": 0.25, "drone_miss_min": 8,
+    "thread_mid_min": 12, "thread_end_min": 20
+  },
+  "wind": [[0, 4], [24, 5], [30, 9], [52, 9.5], [62, 6], [400, 5]],
+  "contract": {
+    "payout": 2600000, "deadline_min": 280,
+    "early_yen_per_min": 3000, "early_cap": 0.15,
+    "late_yen_per_min": 8000, "late_cap": 0.5,
+    "crew_yen_per_min": 2500,
+    "protect_yen": 180000, "violation_rate": 0.15,
+    "rank": [["S", 0.5], ["A", 0.42], ["B", 0.33], ["C", 0.2], ["D", -1000000000]]
+  }
+}
