@@ -4,6 +4,7 @@
 import * as T from 'three';
 import {byId} from './rewiring-model.mjs';
 import {StringingView} from './stringing-view.mjs';
+import {glow} from './tools3d.mjs';
 
 // 線の見た目: 色と、実物の半径（遠くから見るときは太らせる）。電線＝太い濃灰、ワイヤ＝細い銀、ロープ＝細いオレンジ、曳行ロープ＝黄緑
 export const LINE_LOOK = {
@@ -176,7 +177,7 @@ export class RewiringView extends StringingView {
     // 検電・接地: 検電器が電線に近づき、先が光る。接地線が付く
     const det = step === 'safety' ? k : 0;
     put(this.detector, step === 'safety' ? [tip[0] + 1.2, tip[1] - .4, tip[2] - 3.2 + det * .9] : null);
-    if (step === 'safety') this.detector.children[1].material.emissive.setHex(det > .5 ? 0x18c040 : 0x0a2a10);
+    if (step === 'safety') this.detector.userData.tip.material.emissive.setHex(det > .5 ? 0x18c040 : 0x0a2a10);
     if (step !== 'safety' || k > .6) segs.push([[tip[0] + .5, tip[1], tip[2]], [tip[0] - .4, tip[1] - 3.3, tip[2] - .5], 'earth']);
     // 作業員: 腕金の上と、電線の上
     const w0 = this.workers[0], w1 = this.workers[1];
@@ -212,7 +213,7 @@ export class RewiringView extends StringingView {
     for (const [n, sh] of this.endSheaves.entries()) {
       const p = this.line.point(n, '1L', '上相');
       put(sh, ['mount', 'done'].includes(step) ? [p[0], p[1], p[2] - .1] : null);
-      if (sh.visible) sh.children[0].material.emissive.setHex(j.inserted ? 0x6a5000 : 0);
+      if (sh.visible) glow(sh, j.inserted ? 0x6a5000 : 0);
     }
     put(this.spareSheave, step === 'rig' ? [tip[0] - .5, tip[1] - 1.2, tip[2] + 1.0] : null);
   }

@@ -74,7 +74,7 @@ async function play({plan, touch, until, frames}) {
     } else if (mode === 'mount') {
       const n = next();
       if (deciding()) { if (plan.counter !== 'late') press({rope: '1', wind_up: '2', stop: '3', none: '4'}[plan.counter]); cool = 2; }
-      else if (/よし/.test(radioOn())) { if (plan.okEarly || /金車に入った/.test(n)) press('r'); }
+      else if (/よし/.test(radioOn())) { if (plan.okEarly || /金車に入った|もう一度/.test(n)) press('r'); }
       else if (/無線で|もう一度/.test(n) && radioOn()) { press('r'); cool = 2; }
     }
     await pulse(1, 50);
@@ -99,7 +99,10 @@ async function run(browser, name, plan, {width = 1280, height = 720, touch = fal
   await snap('0-title');
   for (const [i, mode] of plan.stops.entries()) {
     const ok = await page.evaluate(play, {plan, touch, until: mode, frames: 30000});
-    assert.ok(ok, `${name}: ${mode} に着かない（${await page.evaluate(() => document.querySelector('#stage').dataset.mode)}）`);
+    assert.ok(ok, `${name}: ${mode} に着かない（${await page.evaluate(() => {
+      const j = window.rewiring.job;
+      return `${document.querySelector('#stage').dataset.mode} / ${document.querySelector('#next b')?.textContent} / step=${j?.step} neighbor=${j?.neighbor} pending=${j?.pending.length} counter=${j?.st.counter} gust=${j?.gust_name} inserted=${j?.inserted} decision=${j?.decision}`;
+    })}）`);
     await page.evaluate(() => pulse(12));
     await snap(`${i + 1}-${mode}`);
   }
@@ -127,12 +130,14 @@ const rough = {place: 'town', method: 'hanging', monitor: false, counter: 'late'
   const browser = await chromium.launch({executablePath: process.env.TOWER_CHROMIUM || undefined, headless: true, args});
   const done = r => assert.match(r.text, /張替の準備 完了/, r.text);
   try {
+    if (!process.env.SKIP_CAREFUL) {
     const a = await run(browser, 'careful', careful);
     done(a);
     assert.ok('SA'.includes(a.rank), `丁寧に遊べば A 以上（${a.rank}）`);
     assert.ok(a.log.fixes >= 3, `反転した吊金車を風の合間に戻した（${a.log.fixes}回）`);
     assert.match(a.text, /強風のため作業を止めた/);
     console.log(`careful（住宅地・吊金工法・監視員・振れ止めロープ、見せる工程を最後まで見る）: ランク ${a.rank}、戻した ${a.log.fixes}回`);
+    }
     const b = await run(browser, 'field', field, {width: 390, height: 844, touch: true});
     done(b);
     assert.equal(b.rank, 'S', `田園なら生延線が速くて安い（${b.rank}）`);

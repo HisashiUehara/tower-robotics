@@ -12,3 +12,4 @@ MUJOCO_LOG.TXT
 .env
 .env.*
 !.env.example
+tools/glb/node_modules/
