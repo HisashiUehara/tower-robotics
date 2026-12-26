@@ -50,6 +50,22 @@ npm run dev
 - ルールは PC版 `towersim/stringing/model.py` が基準で、`stringing-model.mjs` はその移植です。`npm test` が `stringing-parity.json`（PC版の答え）と突き合わせます。ステージやルールを変えたら、ルートから `PYTHONPATH=. .venv/bin/python web/stringing_parity.py > web/stringing-parity.json` で比較データを作り直します。
 - ブラウザ通しテスト: `npm run build && npm run preview` で配信し、別のターミナルで `npm run test:stringing`。丁寧な人力・縦長タッチのドローン・雑な操作の3通りで最後まで遊び、雑だとランクが下がることを確かめます。
 
+## 張替（既設の電線を張り替える）の縦切り版
+
+`rewiring.html` は、2回線の鉄塔2基（1径間）で、1L（停止）の上相の電線を「延線できる状態」にする工事です。2L は送電中です。
+
+1. 工法（吊金工法／延線金車工法）と、監視員を置くかを選びます。
+2. ① 腕金の図で相を選び（1〜6）、K で検電、G で接地線を付けます。送電中の 2L に触れると事故です。
+3. ② 道具を選び、③ 無線（W 巻け・H 止め・L 緩め・O よし）で隣の鉄塔と合図しながら ↑ で巻き取り、力が道具に移ったらクランプ装置を解体します。隣は聞き違えることがあるので、復唱を確かめます。
+4. ④ スリーブの処理を正しい順番で選びます。吊金車が風で反転したら、風が弱まってから F で戻します。
+5. ⑤ 延線金車の場所を選び、「緩め」で突風が来ます。振れ止めロープ（R）・巻き取り（↑）・作業中止（S）で 2L への接近を防ぎ、金車に入れて「よし」を確かめます。
+
+起動は同じく `npm run dev` のあと http://127.0.0.1:5173/rewiring.html です。
+
+- ステージは `assets/stages/rewiring/one_span.json`。ルールは PC版 `towersim/rewiring/model.py` が基準で、`rewiring-model.mjs` はその移植です。比較データの作り直しは、ルートから `PYTHONPATH=. .venv/bin/python web/rewiring_parity.py > web/rewiring-parity.json`。
+- ブラウザ通しテスト: `npm run build && npm run preview` のあと `npm run test:rewiring`。
+- 用語や手順で確認中のもの（大番・小番、クランプの種類、道具の使い分け、アーム先とポスト元の条件など）は、推測した決まりを入れていません（`docs/PLAN.md` の D-10）。
+
 ## 更新・検証
 
 - `npm test`: 部材、基礎検査、搬入、強風、精算のテスト。PC版を同じ条件で動かした結果（完了検査、精算、AGVの位置と到着時刻、風速）との一致も確かめます。比較データを更新する場合はルートから `PYTHONPATH=. .venv/bin/python web/native_parity.py > web/native-parity.json` を実行します。
