@@ -34,6 +34,22 @@ npm run dev
 
 公開ページは https://susumutomita.github.io/tower-robotics/ です（`susumutomita/tower-robotics` の `gh-pages` ブランチ）。このフォークの `main` か `feat/tower-contract-web` で `web/` が変わると、`.github/workflows/publish-web.yml` がテストとブラウザ通しテストを行い、通ったときだけ公開ページを更新します。ほかのリポジトリでは動きません。別の場所で公開する場合は、ワークフローの `if:` のリポジトリ名を変え、GitHub Pages の公開元を `gh-pages` ブランチにします。
 
+## 延線（新線の延線）の縦切り版
+
+`stringing.html` は、組み上がった50m級の鉄塔4基（3径間）に新しい電線を1条張る工事です。組立とは別の工事です。
+
+1. 呼び線（6mmロープ）を、ドローンで飛ばすか、人が歩いて運ぶかを選びます。人力なら地図をタップして歩く道を決めます（水田・崖は通れず、川は橋か浅瀬だけ。道路を横切るなら見張り）。
+2. 4基の金車にロープを通します（自動）。
+3. エンジン場とドラム場の位置と向き、道路の上の防護を決めます。
+4. 6mmロープで10mmワイヤを、10mmワイヤで新線を引きます。↑↓で延線速度を変えます。つなぎ目が金車を通るときは20m/分以下、新線は速すぎるとたるんで木に触れます。
+5. 完了確認と精算（ランク）を見ます。
+
+起動は組立と同じで、`npm run dev` のあと http://127.0.0.1:5173/stringing.html を開きます（タイトル画面の「組立（基礎＋1段目）へ」から組立にも移れます）。
+
+- ステージ（地形・地物・候補地・線・延線機・風・請負額）は `assets/stages/stringing/three_span.json`、鉄塔の形は `assets/stages/towers/standard_50m.json` にあり、コードには数値を書いていません。
+- ルールは PC版 `towersim/stringing/model.py` が基準で、`stringing-model.mjs` はその移植です。`npm test` が `stringing-parity.json`（PC版の答え）と突き合わせます。ステージやルールを変えたら、ルートから `PYTHONPATH=. .venv/bin/python web/stringing_parity.py > web/stringing-parity.json` で比較データを作り直します。
+- ブラウザ通しテスト: `npm run build && npm run preview` で配信し、別のターミナルで `npm run test:stringing`。丁寧な人力・縦長タッチのドローン・雑な操作の3通りで最後まで遊び、雑だとランクが下がることを確かめます。
+
 ## 更新・検証
 
 - `npm test`: 部材、基礎検査、搬入、強風、精算のテスト。PC版を同じ条件で動かした結果（完了検査、精算、AGVの位置と到着時刻、風速）との一致も確かめます。比較データを更新する場合はルートから `PYTHONPATH=. .venv/bin/python web/native_parity.py > web/native-parity.json` を実行します。

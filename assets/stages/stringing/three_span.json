@@ -68,7 +68,7 @@
   },
   "wind": [[0, 4], [24, 5], [30, 9], [52, 9.5], [62, 6], [400, 5]],
   "contract": {
-    "payout": 2600000, "deadline_min": 280,
+    "payout": 2600000, "deadline_min": 300,
     "early_yen_per_min": 3000, "early_cap": 0.15,
     "late_yen_per_min": 8000, "late_cap": 0.5,
     "crew_yen_per_min": 2500,
