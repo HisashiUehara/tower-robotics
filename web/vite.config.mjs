@@ -5,5 +5,6 @@ import {defineConfig} from 'vite';
 export default defineConfig({
   server: {fs: {allow: ['..']}},
   build: {rollupOptions: {input: {main: resolve(import.meta.dirname, 'index.html'), stringing: resolve(import.meta.dirname, 'stringing.html'),
-    rewiring: resolve(import.meta.dirname, 'rewiring.html')}}}
+    rewiring: resolve(import.meta.dirname, 'rewiring.html'),
+    crew: resolve(import.meta.dirname, 'crew.html')}}}
 });

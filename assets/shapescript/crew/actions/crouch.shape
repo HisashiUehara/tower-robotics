@@ -1,0 +1,30 @@
+// 作業員の動き「しゃがんで待つ」（D-12、決定43）。tools/glb/export.mjs で assets/models/crew/actions/crouch.glb（骨の動きだけ）に書き出す。
+// rig humanoid の座標: +x が前、+y が上、+z が右。手首・足首の位置を ik で決める。強風で作業を止めて待つ姿。足首を 0.45m 上げてあるので、ゲーム側で体を 0.45m 下げると足が足場に着く。両手は前の鉄材をつかむ。ループ（2秒）。
+rig humanoid {
+ height 1.75
+ bare
+ ik "foot right" {
+  pole 1 0 0
+  key 0 position 0.16 0.54 0.13
+  key 1 position 0.164 0.54 0.13
+  key 2 position 0.16 0.54 0.13
+ }
+ ik "foot left" {
+  pole 1 0 0
+  key 0 position 0.16 0.54 -0.13
+  key 1 position 0.164 0.54 -0.13
+  key 2 position 0.16 0.54 -0.13
+ }
+ ik "hand right" {
+  pole -1 -1 0.3
+  key 0 position 0.42 1 0.16
+  key 1 position 0.42 1.01 0.16
+  key 2 position 0.42 1 0.16
+ }
+ ik "hand left" {
+  pole -1 -1 -0.3
+  key 0 position 0.42 1 -0.16
+  key 1 position 0.424 1 -0.16
+  key 2 position 0.42 1 -0.16
+ }
+}

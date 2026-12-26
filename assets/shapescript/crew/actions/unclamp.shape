@@ -1,0 +1,38 @@
+// 作業員の動き「クランプを外す」（D-12、決定43）。tools/glb/export.mjs で assets/models/crew/actions/unclamp.glb（骨の動きだけ）に書き出す。
+// rig humanoid の座標: +x が前、+y が上、+z が右。手首・足首の位置を ik で決める。両手で前のクランプのボルトを緩め、手前へ外す。3秒。
+rig humanoid {
+ height 1.75
+ bare
+ ik "hand right" {
+  pole -1 -1 0.3
+  key 0 position 0.02 0.86 0.24
+  key 0.5 position 0.42 1.05 0.08
+  key 1 position 0.44 1.1 0.08
+  key 1.5 position 0.42 1.05 0.08
+  key 2.2 position 0.4 1.06 0.06
+  key 2.7 position 0.18 1.12 0.1
+  key 2.85 position 0.184 1.12 0.1
+  key 3 position 0.18 1.12 0.1
+ }
+ ik "hand left" {
+  pole -1 -1 -0.3
+  key 0 position 0.02 0.86 -0.24
+  key 0.5 position 0.42 1.05 -0.08
+  key 2.2 position 0.4 1.06 -0.06
+  key 2.7 position 0.18 1.12 -0.1
+  key 2.85 position 0.184 1.12 -0.1
+  key 3 position 0.18 1.12 -0.1
+ }
+ ik "foot right" {
+  pole 1 0 0
+  key 0 position 0 0.09 0.09
+  key 1.5 position 0.004 0.09 0.09
+  key 3 position 0 0.09 0.09
+ }
+ ik "foot left" {
+  pole 1 0 0
+  key 0 position 0 0.09 -0.09
+  key 1.5 position 0.004 0.09 -0.09
+  key 3 position 0 0.09 -0.09
+ }
+}

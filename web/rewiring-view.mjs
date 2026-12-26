@@ -13,6 +13,7 @@ export const LINE_LOOK = {
   tow: {color: 0x9be05a, r: .007, name: '曳行ロープ'}, wire: {color: 0xd8dde3, r: .006, name: 'ワイヤ'},
   rope: {color: 0xff8a2a, r: .009, name: 'ロープ'}, earth: {color: 0x37c46a, r: .008, name: '接地線'}
 };
+export const ENGINE = [-20, 16]; // 地上のエンジンの位置（No.1 の手前）
 export const FLIP_BLOCKS = [3, 4, 5]; // 反転する吊金車（真ん中の3台）
 const SLEEVE_AT = 60; // スリーブのある所（No.1 から m）
 const Y = new T.Vector3(0, 1, 0);
@@ -42,6 +43,7 @@ export class RewiringView extends StringingView {
     this.#props();
     this.under = new T.Group();
     this.scene.add(this.under);
+    this.#engine();
     this.overview();
   }
 
@@ -57,6 +59,19 @@ export class RewiringView extends StringingView {
     for (const o of [this.detector, this.lever, this.clamp, ...this.sleeveClamps, ...this.endSheaves, this.spareSheave]) { o.visible = false; this.scene.add(o); }
     this.workers = [this.person.clone(), this.person.clone(), this.person.clone()];
     for (const w of this.workers) { w.scale.setScalar(1); w.visible = false; this.scene.add(w); }
+  }
+
+  /** 地上のエンジン（巻き取り・曳行用）。No.1 の手前。 */
+  #engine() {
+    const g = new T.Group(), z = this.site.ground(ENGINE[0], ENGINE[1]);
+    const box = (size, pos, color) => { const m = new T.Mesh(new T.BoxGeometry(...size), new T.MeshLambertMaterial({color})); m.position.set(...pos); g.add(m); };
+    box([2.4, 1.4, 1.2], [0, 0, .6], 0xc8322a);
+    box([2.6, 1.6, .2], [0, 0, .1], 0x30343a);
+    const drum = new T.Mesh(new T.CylinderGeometry(.55, .55, 1.1, 18), new T.MeshLambertMaterial({color: 0x6d7681}));
+    drum.position.set(1.8, 0, .75);
+    g.add(drum);
+    g.position.set(ENGINE[0], ENGINE[1], z);
+    this.scene.add(g);
   }
 
   overview() { this.focus({target: [150, 0, 28], dist: 430, az: -55, el: 22}); }
@@ -176,13 +191,15 @@ export class RewiringView extends StringingView {
     const put = (o, at, rot = 0) => { o.visible = Boolean(at); if (at) { o.position.set(...at); o.rotation.set(rot, 0, 0); o.scale.setScalar(this.workers.includes(o) ? 1 : sc); } };
     // 検電・接地: 検電器が電線に近づき、先が光る。接地線が付く
     const det = step === 'safety' ? k : 0;
-    put(this.detector, step === 'safety' ? [tip[0] + 1.2, tip[1] - .4, tip[2] - 3.2 + det * .9] : null);
+    // 作業員がいるとき（s.crew）は、検電器は作業員の手に付き、接地線は s.earth で付く
+    put(this.detector, step === 'safety' && !s.crew ? [tip[0] + 1.2, tip[1] - .4, tip[2] - 3.2 + det * .9] : null);
     if (step === 'safety') this.detector.userData.tip.material.emissive.setHex(det > .5 ? 0x18c040 : 0x0a2a10);
-    if (step !== 'safety' || k > .6) segs.push([[tip[0] + .5, tip[1], tip[2]], [tip[0] - .4, tip[1] - 3.3, tip[2] - .5], 'earth']);
-    // 作業員: 腕金の上と、電線の上
+    if (s.crew ? s.earth || step !== 'safety' : step !== 'safety' || k > .6) segs.push([[tip[0] + .5, tip[1], tip[2]], [tip[0] - .4, tip[1] - 3.3, tip[2] - .5], 'earth']);
+    if (s.rope) segs.push([s.rope[0], s.rope[1], 'rope']);
+    // 簡単な人形（作業員の3Dがないときだけ）: 腕金の上と、電線の上
     const w0 = this.workers[0], w1 = this.workers[1];
-    put(w0, [tip[0] - .3, tip[1] - 1, tip[2] + 1.3]);
-    const onLine = !['safety'].includes(step) && !j.over;
+    put(w0, s.crew ? null : [tip[0] - .3, tip[1] - 1, tip[2] + 1.3]);
+    const onLine = !['safety'].includes(step) && !j.over && !s.crew;
     put(w1, onLine ? [tip[0] + 2.2, tip[1], tip[2] + .1] : null);
     this.workers[2].visible = false;
     // レバーとクランプ（クランプは解体まで）
@@ -203,12 +220,12 @@ export class RewiringView extends StringingView {
     });
     if (step === 'deploy') segs.push([[tip[0], tip[1], tip[2] + .6], [k * this.line.span, tip[1], this.#supZ(k * this.line.span)], 'tow']);
     // スリーブの所: 処理が進むとクランプが両側に入る
-    const sp = this.#targetAt(SLEEVE_AT, s);
+    const sp = this.targetAt(SLEEVE_AT, s);
     const sleeveK = step === 'sleeve' ? j.progress : ['mount', 'done'].includes(step) ? 1 : 0;
     put(this.sleeveClamps[0], sleeveK > .3 ? [sp[0] - .5, sp[1], sp[2]] : null);
     put(this.sleeveClamps[1], sleeveK > .7 ? [sp[0] + .5, sp[1], sp[2]] : null);
     if (sleeveK > .7) this.sleeveClamps[1].rotation.z = Math.PI;
-    put(this.workers[2], step === 'sleeve' && !j.over ? [sp[0], sp[1], sp[2] + .2] : null);
+    put(this.workers[2], step === 'sleeve' && !j.over && !s.crew ? [sp[0], sp[1], sp[2] + .2] : null);
     // 延線金車（アーム先、両端）
     for (const [n, sh] of this.endSheaves.entries()) {
       const p = this.line.point(n, '1L', '上相');
@@ -223,7 +240,8 @@ export class RewiringView extends StringingView {
     return lerp(a[2], b[2], t) + .6 - 4 * this.line.sag(this.line.c.hold_tension) * t * (1 - t);
   }
 
-  #targetAt(at, s) {
+  /** 作業中の電線（1L上相）の、No.1 から at m の所の位置。 */
+  targetAt(at, s) {
     const j = s.job, t = at / this.line.span, a = this.line.point(0, '1L', '上相'), b = this.line.point(1, '1L', '上相');
     const slack = !['safety', 'rig', 'deploy', 'release'].includes(j.step);
     const sag = slack ? j.sag() : this.line.sag(this.line.c.hold_tension);

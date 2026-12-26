@@ -1,0 +1,40 @@
+// 作業員の動き「電線の上でレバーを巻く」（D-12、決定43）。tools/glb/export.mjs で assets/models/crew/actions/ridelever.glb（骨の動きだけ）に書き出す。
+// rig humanoid の座標: +x が前、+y が上、+z が右。宙乗りのまま（電線は y=0.72）、右手で前のレバーを回し、左手で電線を持つ。押している間だけ再生する。ループ（1.2秒）。
+rig humanoid {
+ height 1.75
+ bare
+ ik "foot right" {
+  pole 1 0 0
+  key 0 position 0.12 0.42 0.2
+  key 0.6 position 0.124 0.42 0.2
+  key 1.2 position 0.12 0.42 0.2
+ }
+ ik "foot left" {
+  pole 1 0 0
+  key 0 position 0.12 0.42 -0.2
+  key 0.6 position 0.124 0.42 -0.2
+  key 1.2 position 0.12 0.42 -0.2
+ }
+ ik "hand right" {
+  pole -1 -1 0.3
+  key 0 position 0.48 0.86 0.14
+  key 0.1 position 0.467 0.91 0.14
+  key 0.2 position 0.43 0.947 0.14
+  key 0.3 position 0.38 0.96 0.14
+  key 0.4 position 0.33 0.947 0.14
+  key 0.5 position 0.293 0.91 0.14
+  key 0.6 position 0.28 0.86 0.14
+  key 0.7 position 0.293 0.81 0.14
+  key 0.8 position 0.33 0.773 0.14
+  key 0.9 position 0.38 0.76 0.14
+  key 1 position 0.43 0.773 0.14
+  key 1.1 position 0.467 0.81 0.14
+  key 1.2 position 0.48 0.86 0.14
+ }
+ ik "hand left" {
+  pole -1 -1 -0.3
+  key 0 position 0.34 0.76 -0.05
+  key 0.6 position 0.344 0.76 -0.05
+  key 1.2 position 0.34 0.76 -0.05
+ }
+}

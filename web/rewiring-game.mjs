@@ -6,13 +6,16 @@ import flow from '../assets/stages/rewiring/flow.json';
 import stage from '../assets/stages/rewiring/one_span.json';
 import towerSpec from '../assets/stages/towers/standard_50m.json';
 import {HoldButton, Labels, NextBanner, decisionCard, h, meter, windStrip} from './flow-ui.mjs';
+import {loadCrew} from './crew3d.mjs';
+import {RewiringCrew} from './rewiring-crew.mjs';
 import {Job, Line, byId, gust} from './rewiring-model.mjs';
 import {FLIP_BLOCKS, LINE_LOOK, RewiringView} from './rewiring-view.mjs';
 import {Sfx} from './sound.mjs';
 import {TOOL_NAMES, loadTools} from './tools3d.mjs';
 
 const KEYCAP = {Enter: 'Enter', Escape: 'Esc', ' ': 'Space', ArrowUp: '↑'};
-const KEYS = /^(Enter|Escape|ArrowUp|[ 1-4rcfmqv])$/;
+const KEYS = /^(Enter|Escape|ArrowUp|[ 1-6rfmqvn])$/;
+const SEE_STEPS = ['safety', 'rig', 'deploy', 'release', 'sleeve', 'mount']; // 見学モード（?see=工程）で選べる工程
 const STORE = 'tower-rewiring2';
 const PHASES = [['plan', '現場と工法'], ['safety', '検電・接地'], ['rig', '仕掛け準備'], ['deploy', '吊金車の展開'], ['release', '巻き取り・クランプ解体'],
   ['sleeve', 'スリーブの処理'], ['mount', '延線金車に入れる'], ['result', '完了確認・精算']];
@@ -31,9 +34,10 @@ const choice = (key, label, small) => h('button.choice', {'data-key': key}, h('k
 class RewiringGame {
   time = 0; paused = false; keyWaiter = null; sleepers = []; update = null; job = null;
 
-  constructor(stageEl, tools) {
+  constructor(stageEl, tools, crew) {
     this.line = new Line(stage, towerSpec);
     this.view = new RewiringView(document.getElementById('scene'), this.line, tools);
+    this.rc = new RewiringCrew(this.view, crew, tools.detector(), stageEl.querySelector('#crewtags'));
     this.sfx = new Sfx(load().muted ?? false);
     this.$ = Object.fromEntries([...stageEl.querySelectorAll('[id]')].map(el => [el.id, el]));
     this.stageEl = stageEl;
@@ -77,7 +81,10 @@ class RewiringGame {
       for (const s of this.sleepers.filter(s => this.time >= s.at)) { this.sleepers.splice(this.sleepers.indexOf(s), 1); s.res(); }
     }
     this.#status();
-    if (this.job) this.view.draw(this.look(dt));
+    const s = this.job ? {...this.look(dt), crew: true, earth: this.rc.flags.earth, rope: this.rc.flags.rope} : null;
+    this.rc.update(this.paused ? 0 : dt, this.view.camera, s);
+    if (this.follow) { const f = this.rc.focusOf(this.follow); if (f) this.view.focus({target: f}); }
+    if (s) this.view.draw(s);
     this.view.render(dt);
     this.labels.update();
     requestAnimationFrame(this.frame);
@@ -190,6 +197,8 @@ class RewiringGame {
   // ---------------------------------------------------------------- 流れ
   async run() {
     requestAnimationFrame(this.frame);
+    const see = new URLSearchParams(location.search);
+    if (see.has('see')) { try { await this.see(see); } catch (e) { if (!(e instanceof Abort)) throw e; } }
     for (;;) {
       await this.title();
       try { await this.play(); } catch (e) { if (!(e instanceof Abort)) throw e; }
@@ -197,7 +206,8 @@ class RewiringGame {
   }
 
   async title() {
-    this.job = null; this.flipAngle = null;
+    this.job = null; this.flipAngle = null; this.follow = null;
+    this.rc.crew.clear();
     this.decide(null);
     this.setMode('title', null);
     this.banner.set('');
@@ -219,17 +229,80 @@ class RewiringGame {
 
   async play() {
     const plan = await this.choosePlan();
-    this.job = new Job(this.line, {...plan, draws: Array.from({length: 16}, () => Math.random())});
-    this.misheard = false;
-    this.view.setPlace(plan.place, plan.protect);
+    this.begin(plan);
     for (const id of ['safety', 'rig', 'deploy']) if (this.job.step === id) await this.showStep(id);
     if (await this.release() && await this.sleeve()) await this.mount();
     await this.result();
   }
 
+  begin(plan) {
+    this.job = new Job(this.line, {...plan, draws: Array.from({length: 16}, () => Math.random())});
+    this.misheard = false; this.flipAngle = null;
+    this.view.setPlace(plan.place, plan.protect);
+    this.rc.start(plan.monitor);
+  }
+
+  // ---------------------------------------------------------------- 見学モード（作業員の動きを工程ごとに見る）
+  /** rewiring.html?see=safety&place=town&method=hanging&monitor=1 。工程が終わると、もう一度・次・工程を選ぶ。 */
+  async see(params) {
+    let id = SEE_STEPS.includes(params.get('see')) ? params.get('see') : 'safety';
+    const place = params.get('place') === 'field' ? 'field' : 'town', method = params.get('method') === 'bare' ? 'bare' : 'hanging';
+    const plan = {place, method, protect: method === 'bare' && place === 'town', monitor: params.get('monitor') !== '0'};
+    for (;;) {
+      if (method === 'bare' && id === 'deploy') id = 'release';
+      this.place = place;
+      this.begin(plan);
+      this.seeing = id;
+      this.#advance(id);
+      if (['safety', 'rig', 'deploy'].includes(id)) await this.showStep(id);
+      else if (id === 'release') await this.release();
+      else if (id === 'sleeve') await this.sleeve();
+      else await this.mount();
+      const k = await this.#seeMenu(id);
+      if (k === 'q') { this.seeing = null; history.replaceState(null, '', location.pathname); return; }
+      if (k === 'n') id = SEE_STEPS[(SEE_STEPS.indexOf(id) + 1) % SEE_STEPS.length];
+      else if (/^[1-6]$/.test(k)) id = SEE_STEPS[Number(k) - 1];
+      history.replaceState(null, '', `?see=${id}&place=${place}&method=${method}&monitor=${plan.monitor ? 1 : 0}`);
+    }
+  }
+
+  async #seeMenu(id) {
+    this.update = null; this.onKey = null; this.decide(null); this.follow = null;
+    this.setMode('seemenu', id);
+    this.banner.set(`見学: ${step(id).title} ── もう一度見るか、次の工程へ`);
+    this.panel('center', h('h2', `見学: ${step(id).title}`), h('p.note', '作業員の動きを工程ごとに見られます。URL の see= を変えても選べます。'),
+      h('div.choices', choice('r', 'もう一度', ''), choice('n', '次の工程', ''), choice('q', '見学をやめてタイトルへ', '')),
+      h('div.choices.small', ...SEE_STEPS.map((sid, i) => choice(String(i + 1), step(sid).title, ''))));
+    this.hints([['r', 'もう一度'], ['n', '次の工程'], ['q', 'タイトルへ']]);
+    return this.key(['r', 'n', 'q', '1', '2', '3', '4', '5', '6']);
+  }
+
+  /** 見学: その工程の手前まで、ルールどおりに進めておく（作業員も持ち場へ）。 */
+  #advance(id) {
+    const j = this.job, order = SEE_STEPS.indexOf(id), at = s => SEE_STEPS.indexOf(s) < order;
+    for (const s of ['safety', 'rig', 'deploy']) if (j.step === s && at(s)) { this.rc.show(s); this.rc.skip(this.view.camera); j.auto(); }
+    if (at('release')) {
+      const r = stage.release, hold = this.line.c.hold_tension;
+      j.neighbor = '巻け';
+      for (let i = 0; i < 4000 && j.clampLoad > r.done_ratio * hold; i++) j.tick(.05, j.meter() < r.green * r.capacity);
+      for (let i = 0; i < 40; i++) j.tick(.05, false);
+      j.neighbor = '止め';
+      j.clampOff();
+    }
+    if (at('sleeve')) {
+      const g = stage.gusts.work;
+      for (let i = 0; i < 6000 && j.step === 'sleeve' && !j.over; i++) {
+        j.tick(.05, false);
+        if (j.decision === 'wind') j.decideWind(true);
+        if (j.flipped && j.wind() <= g.fix_max_wind) j.fix();
+      }
+    }
+  }
+
   // ---------------------------------------------------------------- 現場と工法（判断）
   async choosePlan() {
     this.setMode('choose', 'plan');
+    this.rc.start(false);
     const place = byId(stage.places, this.place);
     this.view.setPlace(this.place, false);
     this.view.focus({target: [150, 0, 22], dist: 260, az: 180, el: 6});
@@ -300,13 +373,18 @@ class RewiringGame {
     this.hints([['Enter', '先へ（早送り）']]);
     this.showK = 0;
     const t0 = this.time;
+    this.rc.show(id);
+    this.follow = s.follow ?? null;
+    if (s.crew) this.$.panel.append(h('p.crewnote', s.crew));
     this.update = () => {
-      this.showK = clamp((this.time - t0) / s.seconds, 0, 1);
-      if (this.showK > .3) for (const l of s.labels ?? []) this.labels.show(l, TOOL_NAMES[l], () => this.view.anchor(l));
-      if (this.showK >= 1) this.finishWait('done');
+      this.showK = this.rc.progress(id);
+      if (this.time - t0 > 1.5) for (const l of s.labels ?? []) this.labels.show(l, TOOL_NAMES[l], () => this.view.anchor(l));
+      if (this.time - t0 > 1 && this.rc.settled) this.finishWait('done');
     };
-    await this.key(['Enter', 'done']);
+    const k = await this.key(['Enter', 'done']);
     this.update = null;
+    if (k === 'Enter') this.rc.skip(this.view.camera);
+    this.follow = null;
     this.showK = 1;
     this.job.auto();
     this.sfx.play('wrench', .4);
@@ -318,13 +396,13 @@ class RewiringGame {
     this.update = dt => {
       const ev = this.job.tick(dt, this.hold.pressed);
       for (const [kind, text] of ev) this.#event(kind, text);
-      onFrame?.();
+      onFrame?.(dt);
       if (this.job.st.accident) this.finishWait('accident');
     };
   }
 
   #event(kind, text) {
-    if (kind === 'reply') return this.talk(text, 'ok');
+    if (kind === 'reply') { this.rc.reply(text); return this.talk(text, 'ok'); }
     if (kind === 'mishear') { this.talk(text, 'bad'); this.misheard = true; this.sfx.play('buzz', .4); return; }
     const tone = kind === 'accident' ? 'bad' : ['calm', 'resume', 'inserted', 'step'].includes(kind) ? 'ok' : 'warn';
     this.toast(text, tone, kind === 'accident' ? 6 : 3.5);
@@ -361,6 +439,7 @@ class RewiringGame {
   send(word) {
     if (!word || this.job.pending.length) return;
     if (word === 'よし') this.job.sendOk(); else this.job.radio(word);
+    this.rc.talk(word);
     this.misheard = false;
     this.talk(`こちら: 「${word}」`, 'ink');
     this.sfx.play('coin', .3);
@@ -383,19 +462,27 @@ class RewiringGame {
     const m = meter('張力計（レバーの力＋巻く勢い）'), clampBar = h('div.tension', h('i')), clampText = h('p.read');
     this.panel('side work', h('h2', s.title), h('p.cardtext.small', s.card),
       h('div.opgrid', m.el, h('div', this.hold.el, h('p.note', 'クランプが持っている力'), clampBar, clampText)), this.radioBox(),
-      h('div.choices', choice('c', 'クランプを外す', '力が移り、隣が「止めます」と返してから')));
-    this.hints([['ArrowUp', '巻く（押している間）'], ['r', '無線'], ['c', 'クランプを外す']]);
-    this.onKey = k => { if (k === 'r') this.send(this.radioWord); };
-    this.tickLoop(() => {
+      h('p.note', '力が移り、隣が「止めます」と返したら、塔上の A がクランプを外します（見ているだけ）'));
+    this.hints([['ArrowUp', '巻く（押している間）'], ['r', '無線']]);
+    this.rc.enter('release', j);
+    let unclamping = false;
+    this.onKey = k => { if (k === 'r' && !unclamping) this.send(this.radioWord); };
+    this.tickLoop(dt => {
+      this.rc.react('release', j, this.hold.pressed, dt);
       const done = j.clampLoad <= r.done_ratio * hold;
       m.set(j.meter(), r.capacity * 1.1, r.green * r.capacity, r.capacity, `${kN(j.meter())}（能力 ${kN(r.capacity)}）`);
       clampBar.firstChild.style.width = `${j.clampLoad / hold * 100}%`;
       clampBar.dataset.tone = done ? 'ok' : 'warn';
       clampText.textContent = kN(j.clampLoad);
-      this.radioButton(done ? (j.neighbor === '止め' ? '' : '止め') : j.neighbor === '巻け' ? '止め' : '巻け');
-      this.banner.set(this.#releaseNext(done), this.misheard ? 'bad' : 'ink');
+      this.radioButton(unclamping ? '' : done ? (j.neighbor === '止め' ? '' : '止め') : j.neighbor === '巻け' ? '止め' : '巻け');
+      this.banner.set(unclamping ? '見ているだけ ── 塔上の A がクランプを外します' : this.#releaseNext(done), this.misheard && !unclamping ? 'bad' : 'ink');
+      if (!unclamping && done && j.neighbor === '止め' && !j.pending.length) {
+        unclamping = true;
+        this.hold.off();
+        this.rc.unclamp(() => this.finishWait('unclamped'));
+      }
     });
-    const k = await this.key(['c', 'accident']);
+    const k = await this.key(['unclamped', 'accident']);
     this.hold.off();
     this.update = null; this.onKey = null;
     if (k === 'accident' || j.clampOff() === 'accident') return this.fail();
@@ -412,7 +499,7 @@ class RewiringGame {
     if (!done && j.neighbor !== '巻け') return '無線で「巻け」を送る';
     if (!done) return '「巻く」を押して、クランプの力をレバーへ移す（針は緑の帯の中で）';
     if (j.neighbor !== '止め') return '力が移った ── 無線で「止め」を送る';
-    return '隣が「止めます」と返した ── クランプを外す';
+    return '隣が「止めます」と返した';
   }
 
   // ---------------------------------------------------------------- ④ スリーブの処理（判断・直接操作）
@@ -426,11 +513,16 @@ class RewiringGame {
     this.panel('side work', h('h2', s.title), h('p.cardtext.small', s.card), h('p.note', '班の作業の進み'), bar, state, fixBox);
     this.hints([['f', '吊金車を戻す']]);
     let card = null, focused = false;
+    this.rc.enter('sleeve', j);
     this.onKey = k => {
       if (k === 'f' && j.flipped) this.#fix();
-      if (card && (k === '1' || k === '2')) { j.decideWind(k === '1'); this.decide(card = null); this.sfx.play('clunk', .5); }
+      if (card && (k === '1' || k === '2')) {
+        j.decideWind(k === '1'); this.decide(card = null); this.sfx.play('clunk', .5);
+        if (k === '2') this.rc.uneasy();
+      }
     };
-    this.tickLoop(() => {
+    this.tickLoop(dt => {
+      this.rc.react('sleeve', j, false, dt);
       bar.firstChild.style.width = `${j.progress * 100}%`;
       state.textContent = j.wind_stop ? '強風で作業を止めている（弱まると再開）' : j.flipped ? '吊金車が反転している ── 作業は止まっている' : `${Math.round(j.progress * 100)}%`;
       if (j.decision === 'wind' && !card) {
@@ -465,6 +557,7 @@ class RewiringGame {
 
   #fix() {
     const r = this.job.fix();
+    this.rc.fixed(r === 'ok');
     this.toast(r === 'ok' ? `吊金車を戻した（残り ${this.job.flipped}台）` : '風が強くて戻せなかった', r === 'ok' ? 'ok' : 'warn', 2);
     this.sfx.play(r === 'ok' ? 'clunk' : 'buzz', .5);
   }
@@ -481,6 +574,7 @@ class RewiringGame {
     gapBar.lastChild.style.left = `${lim.clearance / 16 * 100}%`;
     this.hints([['r', '無線']]);
     let card = null;
+    this.rc.enter('mount', j);
     const opts = [['1', 'rope', '振れ止めロープ', `地上からロープで引く（${yen(cm.rope.yen)}、効くまで${cm.rope.rig_s}秒）`],
       ['2', 'wind_up', '巻き取り', `張力を ${kN(cm.wind_up.target)} まで上げてたるみを減らす`], ['3', 'stop', '作業中止', '保持の張力に戻す'], ['4', 'none', '何もしない', '']];
     this.onKey = k => {
@@ -488,7 +582,8 @@ class RewiringGame {
       const o = opts.find(([key]) => key === k);
       if (card && o) { j.counter(o[1]); this.decide(card = null); this.toast(`2L への接近を防ぐ: ${o[2]}`, 'ok'); this.sfx.play('clunk', .5); }
     };
-    this.tickLoop(() => {
+    this.tickLoop(dt => {
+      this.rc.react('mount', j, false, dt);
       const c = j.clearance();
       gap.textContent = `${c.toFixed(1)} m`;
       gap.dataset.tone = c < lim.clearance ? 'bad' : c < lim.warn ? 'warn' : 'ok';
@@ -510,7 +605,13 @@ class RewiringGame {
     this.decide(null);
     this.update = null; this.onKey = null;
     for (const l of j.log.slice(-3)) if (l[1] === 'rework') this.toast(l[2], 'bad', 4.5);
-    if (k === 'accident') await this.fail();
+    if (k === 'accident') { await this.fail(); return; }
+    this.rc.finish();
+    this.banner.set('見ているだけ ── 塔上と隣塔が「よし」の合図');
+    const t0 = this.time;
+    this.update = () => { this.rc.react('mount', j, false, 0); if (this.time - t0 > 2.6) this.finishWait('done'); };
+    await this.key(['done', 'Enter']);
+    this.update = null;
   }
 
   #mountNext(card, calm) {
@@ -556,8 +657,8 @@ class RewiringGame {
 // ---------------------------------------------------------------- 起動
 const stageEl = document.getElementById('stage');
 try {
-  const tools = await loadTools();
-  await new RewiringGame(stageEl, tools).run();
+  const [tools, crew] = await Promise.all([loadTools(), loadCrew()]);
+  await new RewiringGame(stageEl, tools, crew).run();
 } catch (e) {
   console.error(e);
   stageEl.dataset.mode = 'error';

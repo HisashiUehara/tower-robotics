@@ -1,0 +1,30 @@
+// 作業員の動き「無線で話す」（D-12、決定43）。tools/glb/export.mjs で assets/models/crew/actions/radio.glb（骨の動きだけ）に書き出す。
+// rig humanoid の座標: +x が前、+y が上、+z が右。手首・足首の位置を ik で決める。左手の無線機を口元へ。ループ（2秒）。
+rig humanoid {
+ height 1.75
+ bare
+ ik "hand left" {
+  pole -1 -1 -0.3
+  key 0 position 0.14 1.5 -0.08
+  key 1 position 0.15 1.51 -0.08
+  key 2 position 0.14 1.5 -0.08
+ }
+ ik "hand right" {
+  pole -1 -1 0.3
+  key 0 position 0.02 0.86 0.24
+  key 1 position 0.024 0.86 0.24
+  key 2 position 0.02 0.86 0.24
+ }
+ ik "foot right" {
+  pole 1 0 0
+  key 0 position 0 0.09 0.09
+  key 1 position 0.004 0.09 0.09
+  key 2 position 0 0.09 0.09
+ }
+ ik "foot left" {
+  pole 1 0 0
+  key 0 position 0 0.09 -0.09
+  key 1 position 0.004 0.09 -0.09
+  key 2 position 0 0.09 -0.09
+ }
+}

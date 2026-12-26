@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>作業員の動き一覧 | 張替</title>
+<link rel="icon" href="data:,">
+<style>
+  html, body { margin: 0; height: 100%; background: #c9d9ea; font-family: system-ui, sans-serif; overflow: hidden; }
+  canvas { display: block; width: 100%; height: 100%; }
+  #tags p { position: absolute; transform: translate(-50%, 0); margin: 0; padding: .15em .5em; border-radius: 6px; background: rgb(14 18 26 / .82); color: #f5f7fa; font-size: 13px; font-weight: 700; white-space: nowrap; pointer-events: none; }
+  #tags p.on { background: #ffce54; color: #1a1408; }
+  #help { position: absolute; left: 12px; top: 10px; margin: 0; padding: .5em .8em; border-radius: 8px; background: rgb(14 18 26 / .82); color: #f5f7fa; font-size: 14px; line-height: 1.6; }
+</style>
+<body>
+<canvas id="scene"></canvas>
+<div id="tags"></div>
+<p id="help"></p>
+<script type="module" src="crew-viewer.mjs"></script>
+</body>
+</html>

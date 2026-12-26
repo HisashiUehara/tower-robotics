@@ -66,8 +66,7 @@ async function play({plan, touch, until, frames}) {
         const want = plan.wind === 'hold' ? true : tone === 'ok';
         if (want !== Boolean(log.holding)) { hold(want); log.holding = want; if (want) log.held++; }
       } else if (log.holding) { hold(false); log.holding = false; }
-      if (/クランプを外す$/.test(n)) { press('c'); cool = 3; }
-      else if (/無線で|もう一度/.test(n) && radioOn()) { press('r'); cool = 2; }
+      if (/無線で|もう一度/.test(n) && radioOn()) { press('r'); cool = 2; }
     } else if (mode === 'sleeve') {
       if (deciding()) { press(plan.windCall === 'go' ? '2' : '1'); log.windCall = plan.windCall ?? 'stop'; cool = 2; }
       else if (!$('.fix').hidden && (plan.fix === 'spam' || $('.fix .choice').classList.contains('ready'))) { press('f'); log.fixes++; cool = 2; }
@@ -116,6 +115,31 @@ async function run(browser, name, plan, {width = 1280, height = 720, touch = fal
   return result;
 }
 
+/** 作業員の動き一覧（crew.html）と、見学モード（?see=工程）が動くこと。 */
+async function smoke(browser) {
+  const page = await browser.newPage({viewport: {width: 1280, height: 720}}), errors = [];
+  page.on('pageerror', e => errors.push(String(e)));
+  page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+  await page.goto(`${origin}/crew.html`);
+  await page.waitForFunction(() => window.crewViewer, null, {timeout: 60000});
+  const n = await page.evaluate(() => window.crewViewer.people.length);
+  assert.ok(n >= 17, `動きが全部ある（${n}）`);
+  await page.goto(`${origin}/rewiring.html?see=safety`);
+  const seen = [];
+  for (let i = 0; i < 3; i++) {
+    await page.waitForFunction(() => window.rewiring?.mode === 'show', null, {timeout: 60000});
+    seen.push(await page.evaluate(() => `${window.rewiring.phase}:${Object.keys(window.rewiring.rc.crew.members).join('')}`));
+    await page.keyboard.press('Enter');
+    await page.waitForFunction(() => window.rewiring.mode === 'seemenu', null, {timeout: 60000});
+    await page.keyboard.press('n');
+  }
+  assert.deepEqual(seen, ['safety:ABCED', 'rig:ABCED', 'deploy:ABCED'], '見学: 工程ごとに5人が出る');
+  await page.waitForFunction(() => window.rewiring?.mode === 'release', null, {timeout: 60000});
+  assert.deepEqual(errors, [], '一覧・見学: エラー');
+  await page.close();
+  console.log(`smoke: 動き一覧 ${n}種類、見学モード ${seen.join(' → ')} → release`);
+}
+
 const STOPS = ['release', 'sleeve', 'mount', 'result'];
 const careful = {place: 'town', method: 'hanging', monitor: true, counter: 'rope', stops: ['show', ...STOPS]};
 const field = {place: 'field', method: 'bare', monitor: false, counter: 'wind_up', skip: true, stops: ['release', 'mount', 'result']};
@@ -130,6 +154,7 @@ const rough = {place: 'town', method: 'hanging', monitor: false, counter: 'late'
   const browser = await chromium.launch({executablePath: process.env.TOWER_CHROMIUM || undefined, headless: true, args});
   const done = r => assert.match(r.text, /張替の準備 完了/, r.text);
   try {
+    await smoke(browser);
     if (!process.env.SKIP_CAREFUL) {
     const a = await run(browser, 'careful', careful);
     done(a);

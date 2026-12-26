@@ -1,0 +1,33 @@
+// 作業員の動き「安全帯を掛け替える」（D-12、決定43）。tools/glb/export.mjs で assets/models/crew/actions/hook.glb（骨の動きだけ）に書き出す。
+// rig humanoid の座標: +x が前、+y が上、+z が右。手首・足首の位置を ik で決める。右手でランヤードを上の部材へ掛け、左手は腰のもう1本を押さえる。2秒。
+rig humanoid {
+ height 1.75
+ bare
+ ik "hand right" {
+  pole -1 -1 0.3
+  key 0 position 0.02 0.86 0.24
+  key 0.4 position 0.1 1 0.2
+  key 0.9 position 0.22 1.72 0.28
+  key 1.3 position 0.24 1.74 0.26
+  key 2 position 0.02 0.86 0.24
+ }
+ ik "hand left" {
+  pole -1 -1 -0.3
+  key 0 position 0.02 0.86 -0.24
+  key 0.4 position 0.08 0.98 -0.18
+  key 1.6 position 0.08 0.98 -0.18
+  key 2 position 0.02 0.86 -0.24
+ }
+ ik "foot right" {
+  pole 1 0 0
+  key 0 position 0 0.09 0.09
+  key 1 position 0.004 0.09 0.09
+  key 2 position 0 0.09 0.09
+ }
+ ik "foot left" {
+  pole 1 0 0
+  key 0 position 0 0.09 -0.09
+  key 1 position 0.004 0.09 -0.09
+  key 2 position 0 0.09 -0.09
+ }
+}
