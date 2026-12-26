@@ -1,0 +1,23 @@
+// 一輪金車の滑車（溝付き: 太い円板の間に細い円板）。
+detail 32
+color 0.25 0.27 0.3
+cylinder {
+    size 0.6 0.03 0.6
+    position 0 -0.3 0.06
+    orientation 0 0 0.5
+}
+cylinder {
+    size 0.6 0.03 0.6
+    position 0 -0.3 -0.06
+    orientation 0 0 0.5
+}
+cylinder {
+    size 0.56 0.1 0.56
+    position 0 -0.3 0
+    orientation 0 0 0.5
+}
+// 原点合わせ: STL は一番下が高さ0になるので、全部の形に同じ小さな点（y = -1）を入れて原点の位置をそろえる
+cube {
+    size 0.002 0.002 0.002
+    position 0 -1 0
+}

@@ -1,0 +1,23 @@
+// 二輪吊金車の滑車（決定38）: 上に1つ（支持線に乗る）、下に2つ（延線する電線を下から支える）。
+detail 24
+color 1 0.78 0.15
+cylinder {
+    size 0.32 0.07 0.32
+    position 0 0.16 0
+    orientation 0 0 0.5
+}
+cylinder {
+    size 0.26 0.07 0.26
+    position -0.14 -0.62 0
+    orientation 0 0 0.5
+}
+cylinder {
+    size 0.26 0.07 0.26
+    position 0.14 -0.62 0
+    orientation 0 0 0.5
+}
+// 原点合わせ: STL は一番下が高さ0になるので、全部の形に同じ小さな点（y = -1）を入れて原点の位置をそろえる
+cube {
+    size 0.002 0.002 0.002
+    position 0 -1 0
+}
