@@ -58,7 +58,7 @@ npm run dev
 
 1. 現場（住宅地／田園）を選び、横から見た垂れ方の図を見て工法（吊金工法／生延線）を選びます。生延線で下に物があれば、防護（足場・ネット）を組むかを選びます。監視員を置くかも選びます。
 2. 検電・接地、仕掛け準備、吊金車の展開は見ているだけです（Enter で早送り）。
-3. 巻き取り: 無線のボタン（R）で「巻け」を送り、「巻く」（↑ または長押し）で張力計の針を緑の帯に保ちながら、クランプの力をレバーへ移します。赤い線を超えるとワイヤが切れます。「止め」を送り、隣が「止めます」と返したらクランプを外します（C）。聞き違えられたら言い直します。
+3. 巻き取り: 無線のボタン（R）で「巻け」を送り、「巻く」（↑ または長押し）で張力計の針を緑の帯に保ちながら、クランプの力をレバーへ移します。赤い線を超えるとワイヤが切れます。「止め」を送り、隣が「止めます」と返したら、塔上の A がクランプを外します（見ているだけ）。聞き違えられたら言い直します。
 4. スリーブの処理: 風が作業中止の基準を超えたら、止めるか続けるかを決めます。吊金車が風で反転したら、風の波形を見て、線より下になった瞬間に「戻す」（F）を押します。
 5. 延線金車に入れる: 「緩め」を送ると突風が来ます。時間内に、振れ止めロープ・巻き取り・作業中止・何もしない（1〜4）から防ぎ方を選びます。金車に入り終わってから「よし」を送ります。
 
@@ -66,7 +66,11 @@ npm run dev
 
 - ステージは `assets/stages/rewiring/one_span.json`。ルールは PC版 `towersim/rewiring/model.py` が基準で、`rewiring-model.mjs` はその移植です。比較データの作り直しは、ルートから `PYTHONPATH=. .venv/bin/python web/rewiring_parity.py > web/rewiring-parity.json`。
 - ブラウザ通しテスト: `npm run build && npm run preview` のあと `npm run test:rewiring`。
-- 工程の定義は `assets/stages/rewiring/flow.json`、画面の部品は `flow-ui.mjs`、道具の3Dモデルは `assets/shapescript/tools/*.shape`（ShapeScript）から書き出した `assets/meshes/tools/*.stl` を `tools3d.mjs` で読み込みます。
+- 作業員は5人（A 塔上・B 宙乗り・C 地上・D 監視員・E 隣塔）。頭の上に今していることが出ます。クランプの解体は見ているだけです。
+- 見学モード（工程ごとの作業員の動きを見る）: `rewiring.html?see=safety`。`see=` は safety（検電・接地）・rig（仕掛け準備）・deploy（吊金車の展開）・release（巻き取り・クランプ解体）・sleeve（スリーブの処理）・mount（延線金車に入れる）。`&place=field`・`&method=bare`・`&monitor=0` も付けられます。工程が終わると R もう一度・N 次の工程・1〜6 工程を選ぶ・Q タイトルへ。
+- 作業員の動き一覧: `crew.html`（← → で選ぶ、Space 一時停止、R 最初から、ドラッグで回す）。
+- 人形と動きは `assets/shapescript/crew/`（Mulmo3DScript）、道具は `assets/shapescript/tools/`。作り直すときは `cd tools/glb && npm install --legacy-peer-deps && npm run export` で `assets/models/` の GLB を書き出します。
+- 工程の定義は `assets/stages/rewiring/flow.json`、画面の部品は `flow-ui.mjs`、道具の3Dモデルは `assets/models/tools/*.glb` を `tools3d.mjs` で読み込みます。
 - 用語や手順で確認中のもの（大番・小番、クランプの種類、道具の使い分け、アーム先とポスト元の条件など）は、推測した決まりを入れていません（`docs/PLAN.md` の D-10）。
 
 ## 更新・検証
