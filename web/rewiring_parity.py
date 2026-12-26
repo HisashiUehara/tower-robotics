@@ -9,22 +9,24 @@ from dataclasses import asdict
 from towersim.rewiring.drive import drive
 from towersim.rewiring.model import Line, gust, load_stage
 
+BASE = {"place": "town", "method": "hanging", "wind_call": "stop", "fix": "lull", "counter": "rope"}
 PLANS = [
-    {"counter": "rope"},
-    {"counter": "wind_up", "monitor": True},
-    {"counter": "stop", "method": "sheave", "tool": "double"},
-    {"counter": "none"},
-    {"counter": "rope", "mount": "post_base"},
-    {"counter": "wind_up", "mount": "post_base"},
-    {"counter": "wind_up", "wind_up_to": 1e9},
-    {"skip_ground": True},
-    {"skip_check": True},
-    {"wrong_circuit": True},
-    {"unwind": True},
-    {"skip_neighbor": True, "skip_last_ok": True},
-    {"sleeve_order": ["cut", "clamp_a", "wire_a", "clamp_b"]},
+    BASE,
+    {**BASE, "counter": "none", "monitor": True},
+    {**BASE, "method": "bare"},
+    {**BASE, "method": "bare", "protect": True, "counter": "wind_up"},
+    {**BASE, "place": "field", "method": "bare", "counter": "stop"},
+    {**BASE, "place": "field", "method": "bare", "counter": "none"},
+    {**BASE, "place": "field", "method": "bare", "counter": "late", "monitor": True},
+    {**BASE, "wind": "hold"},
+    {**BASE, "early_stop": True},
+    {**BASE, "no_stop": True},
+    {**BASE, "wind_call": "go"},
+    {**BASE, "fix": "never"},
+    {**BASE, "fix": "spam"},
+    {**BASE, "ok_early": True},
 ]
-DRAWS = [[], [0.1, 0.9, 0.9, 0.9], [0.9, 0.0, 0.9, 0.9]]
+DRAWS = [[], [0.1, 0.9, 0.9, 0.0, 0.9, 0.9, 0.2, 0.9]]
 
 
 def fin(x):
@@ -34,20 +36,19 @@ def fin(x):
 def run(plan, draws):
     j = drive(plan, list(draws))
     st = asdict(j.st)
-    st["min_clearance"] = fin(st["min_clearance"])
-    r = asdict(j.settle())
-    return {"plan": plan, "draws": draws, "stats": st, "log": [list(x) for x in j.log], "result": r,
+    st["min_clearance"], st["min_under"] = fin(st["min_clearance"]), fin(st["min_under"])
+    return {"plan": plan, "draws": draws, "stats": st, "log": [list(x) for x in j.log], "result": asdict(j.settle()),
             "step": j.step, "neighbor": j.neighbor, "tension": j.tension}
 
 
 line = Line()
 stage = load_stage()
 out = {
-    "points": [list(line.point(t, c, p, m)) for t in (0, 1) for c in ("1L", "2L") for p in ("上相", "中相", "下相")
-               for m in ("arm_tip", "post_base")],
-    "clearance": [[T, v, m, rope, *line.live_clearance(T, v, m, rope)] for T in (6000, 9500, 20000)
-                  for v in (4, 12, 24) for m in ("arm_tip", "post_base") for rope in (False, True)],
-    "gust": [[name, s, gust(g, stage["wind"]["base"], s)] for name, g in stage["gusts"].items() for s in range(-2, 32, 3)],
-    "runs": [run(p, d) for p in PLANS for d in (DRAWS if p == {"counter": "rope"} else DRAWS[:1])],
+    "points": [list(line.point(t, c, p)) for t in (0, 1) for c in ("1L", "2L") for p in ("上相", "中相", "下相")],
+    "sag": [[m, T, line.work_sag(m, T)] for m in ("hanging", "bare") for T in (6000, 9500, 20000)],
+    "clearance": [[s, v, f, line.live_clearance(s, v, f)] for s in (10.5, 20, 30) for v in (4, 12, 24) for f in (1.0, 0.45)],
+    "under": [[p, s, line.under_margins(p, s)] for p in ("town", "field") for s in (10.5, 30)],
+    "gust": [[name, s / 4, gust(g, stage["wind"]["base"], s / 4)] for name, g in stage["gusts"].items() for s in range(-8, 160, 7)],
+    "runs": [run(p, d) for p in PLANS for d in (DRAWS if p is BASE else DRAWS[:1])],
 }
 print(json.dumps(out, ensure_ascii=False, indent=1))

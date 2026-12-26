@@ -28,19 +28,20 @@ function same(got, want, where = '') {
   assert.equal(got, want, where);
 }
 
-test('PC版と一致: 電線の掛かる点（1L は +y、2L は −y）', () => {
-  const got = [];
-  for (const t of [0, 1]) for (const c of ['1L', '2L']) for (const p of ['上相', '中相', '下相'])
-    for (const m of ['arm_tip', 'post_base']) got.push(line.point(t, c, p, m));
-  same(got, native.points, 'points');
+test('PC版と一致: 電線の掛かる点・たるみ（吊金工法と生延線）', () => {
+  const pts = [];
+  for (const t of [0, 1]) for (const c of ['1L', '2L']) for (const p of ['上相', '中相', '下相']) pts.push(line.point(t, c, p));
+  same(pts, native.points, 'points');
+  same(native.sag.map(([m, T]) => [m, T, line.workSag(m, T)]), native.sag, 'sag');
 });
 
-test('PC版と一致: 2L との横の間隔と突風', () => {
-  same(native.clearance.map(([T, v, m, rope]) => [T, v, m, rope, ...line.liveClearance(T, v, m, rope)]), native.clearance, 'clearance');
+test('PC版と一致: 2L との横の間隔・径間の下の物・突風', () => {
+  same(native.clearance.map(([s, v, f]) => [s, v, f, line.liveClearance(s, v, f)]), native.clearance, 'clearance');
+  same(native.under.map(([p, s]) => [p, s, line.underMargins(p, s)]), native.under, 'under');
   same(native.gust.map(([n, s]) => [n, s, gust(stage.gusts[n], stage.wind.base, s)]), native.gust, 'gust');
 });
 
-test('PC版と一致: 工程1〜5を決まった手順で通す（防ぎ方・失敗・無線の聞き違え）', () => {
+test('PC版と一致: 工程1〜5を決まった遊び方で通す（工法・防ぎ方・判断と操作の失敗・無線の聞き違え）', () => {
   for (const r of native.runs) {
     const j = drive(line, r.plan, r.draws), where = JSON.stringify(r.plan) + JSON.stringify(r.draws);
     same(j.st, r.stats, `${where} stats`);
@@ -50,8 +51,8 @@ test('PC版と一致: 工程1〜5を決まった手順で通す（防ぎ方・�
   }
 });
 
-test('事故・完了がひととおり出ている（比較データの中身の確かめ）', () => {
-  const outcomes = new Set(native.runs.map(r => r.result.outcome));
-  assert.ok(outcomes.has('完了') && outcomes.has('事故'));
-  assert.ok(native.runs.some(r => r.stats.accident.includes('地絡')) && native.runs.some(r => r.stats.accident.includes('感電')));
+test('比較データに、完了と事故（垂れ込み・地絡・落線・切断・走る）がそろっている', () => {
+  const acc = native.runs.map(r => r.stats.accident).join(' ');
+  for (const w of ['民家', '地絡', '落線', '切れた', '走った']) assert.ok(acc.includes(w), w);
+  assert.ok(native.runs.some(r => r.result.outcome === '完了'));
 });
