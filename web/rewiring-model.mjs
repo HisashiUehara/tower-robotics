@@ -222,7 +222,7 @@ export class Job {
     if (!this.flipped) return 'none';
     if (this.wind() > g.fix_max_wind) {
       this.spend('fix_fail');
-      this.note('fix', `風が強くて（${fx(this.wind(), 1)}m/s）吊金車を戻せない`);
+      this.note('fix', `風が ${g.fix_max_wind}m/s を超えていて、吊金車を戻せない`);
       return 'windy';
     }
     this.flipped = false;
@@ -350,7 +350,7 @@ export class Job {
         out.push(['close', `${near}まで ${fx(c, 1)}m！`]);
       }
       if (c < stg.live.clearance) {
-        this.crash(`1L の電線が送電中の${near}に ${fx(c, 1)}m まで近づき、地絡（停電）`);
+        this.crash(`1L の電線が送電中の${near}に ${fx(c, 2)}m まで近づき、地絡（停電）`);
         out.push(['accident', this.st.accident]);
         return true;
       }
@@ -393,7 +393,7 @@ export class Job {
         this.checked.has(k) && this.grounded.has(k)],
       ['電線が一本もの', this.onePiece ? 'なった' : 'なっていない', this.onePiece],
       ['延線金車（隣の確認）', st.done ? '延線できる状態' : '未完了', st.done && !st.reworks.length],
-      ['2L との離隔（いちばん近づいた所）', mc === Infinity ? '—' : `${fx(mc, 1)}m（安全 ${fx(lim, 1)}m）`, mc >= lim],
+      ['2L との離隔（いちばん近づいた所）', mc === Infinity ? '—' : `${fx(mc, 2)}m（安全 ${fx(lim, 1)}m）`, mc >= lim],
       ['安全違反', `${st.violations.length}回`, !st.violations.length],
       ['工期', `${fx(st.minutes, 0)}分（目標 ${this.stage.contract.deadline_min}分）`, st.minutes <= this.stage.contract.deadline_min],
     ];

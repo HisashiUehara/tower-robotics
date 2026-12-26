@@ -323,7 +323,7 @@ class Job:
             return "none"
         if self.wind() > g["fix_max_wind"]:
             self.spend("fix_fail")
-            self.note("fix", f"風が強くて（{self.wind():.1f}m/s）吊金車を戻せない")
+            self.note("fix", f"風が {g['fix_max_wind']}m/s を超えていて、吊金車を戻せない")
             return "windy"
         self.flipped = False
         self.note("fix", "反転した吊金車を戻した")
@@ -436,7 +436,7 @@ class Job:
                     self.close_warned = True
                     out.append(("close", f"{near}まで {c:.1f}m！"))
                 if c < stg["live"]["clearance"]:
-                    self.crash(f"1L の電線が送電中の{near}に {c:.1f}m まで近づき、地絡（停電）")
+                    self.crash(f"1L の電線が送電中の{near}に {c:.2f}m まで近づき、地絡（停電）")
                     return out + [("accident", self.st.accident)]
             if self.gust_s >= gust_length(g) and not self.flipped:
                 if self.gust_name == "swing":
@@ -482,7 +482,7 @@ class Job:
              (cid, pid) in self.checked and (cid, pid) in self.grounded],
             ["電線が一本もの", "なった" if self.one_piece else "なっていない", self.one_piece],
             ["延線金車（隣の確認）", "延線できる状態" if st.done else "未完了", st.done and not st.reworks],
-            ["2L との離隔（いちばん近づいた所）", "—" if mc == math.inf else f"{mc:.1f}m（安全 {lim:.1f}m）", mc >= lim],
+            ["2L との離隔（いちばん近づいた所）", "—" if mc == math.inf else f"{mc:.2f}m（安全 {lim:.1f}m）", mc >= lim],
             ["安全違反", f"{len(st.violations)}回", not st.violations],
             ["工期", f"{st.minutes:.0f}分（目標 {self.stage['contract']['deadline_min']}分）", st.minutes <= self.stage["contract"]["deadline_min"]],
         ]
