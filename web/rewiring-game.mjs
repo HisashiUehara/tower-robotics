@@ -220,6 +220,7 @@ class RewiringGame {
       h('p.sub', '1径間（鉄塔2基）。1L を止めて上相の電線を「延線できる状態」にする。2L は送電中'),
       ...stage.places.map((p, i) => h('button.menu', {'data-key': String(i + 1)}, h('b', `現場 ${i + 1}: ${p.name}`), h('span', p.note))),
       best ? h('p.best', `これまでの最高ランク ${best}`) : null,
+      h('p.note.warn', 'これはゲームです。実際の工事や安全の判断には使わないでください'),
       h('p.note', '数値はゲーム用の簡略モデルで、実際の設計値ではありません。'),
       h('p.note', h('a', {href: './stringing.html'}, '新線の延線へ'), ' ・ ', h('a', {href: './index.html'}, '組立（基礎＋1段目）へ')));
     this.hints(stage.places.map((p, i) => [String(i + 1), p.name]));

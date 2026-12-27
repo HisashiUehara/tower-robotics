@@ -120,10 +120,15 @@ async function smoke(browser) {
   const page = await browser.newPage({viewport: {width: 1280, height: 720}}), errors = [];
   page.on('pageerror', e => errors.push(String(e)));
   page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
-  await page.goto(`${origin}/crew.html`);
-  await page.waitForFunction(() => window.crewViewer, null, {timeout: 60000});
-  const n = await page.evaluate(() => window.crewViewer.people.length);
-  assert.ok(n >= 17, `動きが全部ある（${n}）`);
+  // 動き一覧は公開ビルドに入れない（TOWER_CREW=1 npm run build のときだけある）
+  const crew = await page.goto(`${origin}/crew.html`);
+  let n = '公開ビルドには無いので見ない';
+  if (crew.ok() && /crew-viewer|crewViewer|動き一覧/.test(await page.content())) {
+    await page.waitForFunction(() => window.crewViewer, null, {timeout: 60000});
+    n = await page.evaluate(() => window.crewViewer.people.length);
+    assert.ok(n >= 17, `動きが全部ある（${n}）`);
+    n = `${n}種類`;
+  }
   await page.goto(`${origin}/rewiring.html?see=safety`);
   const seen = [];
   for (let i = 0; i < 3; i++) {
@@ -137,7 +142,7 @@ async function smoke(browser) {
   await page.waitForFunction(() => window.rewiring?.mode === 'release', null, {timeout: 60000});
   assert.deepEqual(errors, [], '一覧・見学: エラー');
   await page.close();
-  console.log(`smoke: 動き一覧 ${n}種類、見学モード ${seen.join(' → ')} → release`);
+  console.log(`smoke: 動き一覧 ${n}、見学モード ${seen.join(' → ')} → release`);
 }
 
 const STOPS = ['release', 'sleeve', 'mount', 'result'];

@@ -32,7 +32,7 @@ npm run dev
 
 ### 公開ページの自動更新
 
-公開ページは https://susumutomita.github.io/tower-robotics/ です（`susumutomita/tower-robotics` の `gh-pages` ブランチ）。このフォークの `main` か `feat/tower-contract-web` で `web/` が変わると、`.github/workflows/publish-web.yml` がテストとブラウザ通しテストを行い、通ったときだけ公開ページを更新します。ほかのリポジトリでは動きません。別の場所で公開する場合は、ワークフローの `if:` のリポジトリ名を変え、GitHub Pages の公開元を `gh-pages` ブランチにします。
+公開ページは https://hisashiuehara.github.io/tower-robotics/ です（`HisashiUehara/tower-robotics` の `gh-pages` ブランチ）。`main` で `web/` か `assets/` が変わると、`.github/workflows/publish-web.yml` がテストとブラウザ通しテストを行い、通ったときだけ公開ページを更新します。ほかのリポジトリでは動きません。別の場所で公開する場合は、ワークフローの `if:` のリポジトリ名を変え、GitHub Pages の公開元を `gh-pages` ブランチにします。公開されるのは組立（index.html）・延線（stringing.html）・張替（rewiring.html）の3つです。
 
 ## 延線（新線の延線）の縦切り版
 
@@ -68,7 +68,7 @@ npm run dev
 - ブラウザ通しテスト: `npm run build && npm run preview` のあと `npm run test:rewiring`。
 - 作業員は5人（A 塔上・B 宙乗り・C 地上・D 監視員・E 隣塔）。頭の上に今していることが出ます。クランプの解体は見ているだけです。
 - 見学モード（工程ごとの作業員の動きを見る）: `rewiring.html?see=safety`。`see=` は safety（検電・接地）・rig（仕掛け準備）・deploy（吊金車の展開）・release（巻き取り・クランプ解体）・sleeve（スリーブの処理）・mount（延線金車に入れる）。`&place=field`・`&method=bare`・`&monitor=0` も付けられます。工程が終わると R もう一度・N 次の工程・1〜6 工程を選ぶ・Q タイトルへ。
-- 作業員の動き一覧: `crew.html`（← → で選ぶ、Space 一時停止、R 最初から、ドラッグで回す）。
+- 作業員の動き一覧: `crew.html`（開発サーバーだけ。公開ビルドには入れない。`TOWER_CREW=1 npm run build` で入れられます。← → で選ぶ、Space 一時停止、R 最初から、ドラッグで回す）。
 - 人形と動きは `assets/shapescript/crew/`（Mulmo3DScript）、道具は `assets/shapescript/tools/`。作り直すときは `cd tools/glb && npm install --legacy-peer-deps && npm run export` で `assets/models/` の GLB を書き出します。
 - 工程の定義は `assets/stages/rewiring/flow.json`、画面の部品は `flow-ui.mjs`、道具の3Dモデルは `assets/models/tools/*.glb` を `tools3d.mjs` で読み込みます。
 - 用語や手順で確認中のもの（大番・小番、クランプの種類、道具の使い分け、アーム先とポスト元の条件など）は、推測した決まりを入れていません（`docs/PLAN.md` の D-10）。

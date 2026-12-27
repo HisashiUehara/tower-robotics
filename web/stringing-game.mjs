@@ -199,8 +199,9 @@ class StringingGame {
       h('p.sub', '3径間（鉄塔4基・高さ50m級）に、新しい電線を1条張る'),
       h('button.menu', {'data-key': 'Enter'}, h('b', '工事を始める'), h('span', '呼び線 → 金車 → エンジン場・ドラム場 → 6mm → 10mm → 新線')),
       best ? h('p.best', `これまでの最高ランク ${best}`) : null,
+      h('p.note.warn', 'これはゲームです。実際の工事や安全の判断には使わないでください'),
       h('p.note', '数値はゲーム用の簡略モデルで、実際の設計値ではありません。'),
-      h('p.note', h('a', {href: './index.html'}, '組立（基礎＋1段目）へ')));
+      h('p.note', h('a', {href: './index.html'}, '組立（基礎＋1段目）へ'), ' ・ ', h('a', {href: './rewiring.html'}, '既設線の張替へ')));
     this.hints([['Enter', '始める']]);
     await this.key(['Enter']);
   }

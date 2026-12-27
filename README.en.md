@@ -42,6 +42,8 @@ A four-page tutorial comes first, and the bottom line of the screen always lists
 
 ## Browser edition
 
+**Play in your browser: https://hisashiuehara.github.io/tower-robotics/** (tower assembly, new-line stringing, and existing-line rewiring; Japanese only)
+
 The [web edition](web/) uses the desktop 3D site and structural members for the foundation-to-settlement game. It has keyboard and touch controls and can be hosted as static files with no player-side installation. For physics-based joint training, use the Python edition below.
 
 See the [web README](web/README.md) for local serving and tests.
