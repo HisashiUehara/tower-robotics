@@ -1,0 +1,42 @@
+// 作業員の動き「ロープを引く」（D-12、決定43）。tools/glb/export.mjs で assets/models/crew/actions/pull.glb（骨の動きだけ）に書き出す。
+// rig humanoid の座標: +x が前、+y が上、+z が右。手首・足首の位置を ik で決める。地上で前のロープをたぐる。左右の手が交互。ループ（1.2秒）。
+rig humanoid {
+ height 1.75
+ bare
+ ik "hand right" {
+  pole -1 -1 0.3
+  key 0 position 0.5 1.15 0.06
+  key 0.15 position 0.427 1.15 0.06
+  key 0.3 position 0.354 1.15 0.06
+  key 0.45 position 0.281 1.15 0.06
+  key 0.6 position 0.208 1.15 0.06
+  key 0.75 position 0.172 1.15 0.06
+  key 0.9 position 0.281 1.15 0.06
+  key 1.05 position 0.391 1.15 0.06
+  key 1.2 position 0.5 1.15 0.06
+ }
+ ik "hand left" {
+  pole -1 -1 -0.3
+  key 0 position 0.208 1.15 -0.06
+  key 0.15 position 0.172 1.15 -0.06
+  key 0.3 position 0.281 1.15 -0.06
+  key 0.45 position 0.391 1.15 -0.06
+  key 0.6 position 0.5 1.15 -0.06
+  key 0.75 position 0.427 1.15 -0.06
+  key 0.9 position 0.354 1.15 -0.06
+  key 1.05 position 0.281 1.15 -0.06
+  key 1.2 position 0.208 1.15 -0.06
+ }
+ ik "foot right" {
+  pole 1 0 0
+  key 0 position 0.12 0.09 0.14
+  key 0.6 position 0.124 0.09 0.14
+  key 1.2 position 0.12 0.09 0.14
+ }
+ ik "foot left" {
+  pole 1 0 0
+  key 0 position -0.12 0.09 -0.12
+  key 0.6 position -0.116 0.09 -0.12
+  key 1.2 position -0.12 0.09 -0.12
+ }
+}

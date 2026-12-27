@@ -1,0 +1,78 @@
+// 作業員の人形（D-12、決定43）。rig humanoid に装備を付ける。tools/glb/export.mjs で assets/models/crew/worker.glb に書き出す。
+// 紺の作業服・白いヘルメット・黄色の安全帯（胴ベルト＋ランヤード2本）。背中の印（name "mark"）はゲーム側で班の色に塗る。
+// 四肢の ik は、全部の骨を肌に入れるための小さな動き（書き出しは動く骨だけを肌に入れるため）。ゲームはこの動きを使わない。
+rig humanoid {
+ height 1.75
+ color 0.14 0.22 0.42
+ accent 0.11 0.17 0.33
+ skin 0.93 0.78 0.66
+ attach "head" {
+  sphere {
+   position 0.01 0.21 0
+   size 0.3 0.24 0.29
+   color 0.97 0.97 0.95
+  }
+  cylinder {
+   position 0.03 0.14 0
+   size 0.34 0.02 0.32
+   color 0.97 0.97 0.95
+  }
+ }
+ attach "hips" {
+  cylinder {
+   position 0 0.06 0
+   size 0.33 0.07 0.3
+   color 1 0.8 0.08
+  }
+  cube {
+   position -0.03 -0.1 0.17
+   size 0.035 0.26 0.035
+   color 1 0.8 0.08
+  }
+  cube {
+   position -0.03 -0.1 -0.17
+   size 0.035 0.26 0.035
+   color 1 0.8 0.08
+  }
+ }
+ attach "chest" {
+  cube {
+   position 0.12 0.02 0.07
+   size 0.03 0.3 0.04
+   orientation 0.06 0 0
+   color 1 0.8 0.08
+  }
+  cube {
+   position 0.12 0.02 -0.07
+   size 0.03 0.3 0.04
+   orientation -0.06 0 0
+   color 1 0.8 0.08
+  }
+  cube {
+   name "mark"
+   position -0.13 0.04 0
+   size 0.03 0.17 0.17
+   color 0.9 0.15 0.12
+  }
+ }
+ ik "hand right" {
+  pole -1 -1 0.3
+  key 0 position 0.02 0.86 0.24
+  key 1 position 0.03 0.86 0.24
+ }
+ ik "hand left" {
+  pole -1 -1 -0.3
+  key 0 position 0.02 0.86 -0.24
+  key 1 position 0.03 0.86 -0.24
+ }
+ ik "foot right" {
+  pole 1 0 0
+  key 0 position 0 0.09 0.09
+  key 1 position 0.01 0.09 0.09
+ }
+ ik "foot left" {
+  pole 1 0 0
+  key 0 position 0 0.09 -0.09
+  key 1 position 0.01 0.09 -0.09
+ }
+}

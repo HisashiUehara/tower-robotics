@@ -1,0 +1,36 @@
+// 作業員の動き「接地線を付ける」（D-12、決定43）。tools/glb/export.mjs で assets/models/crew/actions/earth.glb（骨の動きだけ）に書き出す。
+// rig humanoid の座標: +x が前、+y が上、+z が右。手首・足首の位置を ik で決める。前下で金具を回して締める。ループ（1.5秒）。
+rig humanoid {
+ height 1.75
+ bare
+ ik "hand right" {
+  pole -1 -1 0.3
+  key 0 position 0.4 1.02 0.1
+  key 0.1875 position 0.388 1.048 0.1
+  key 0.375 position 0.36 1.06 0.1
+  key 0.5625 position 0.332 1.048 0.1
+  key 0.75 position 0.32 1.02 0.1
+  key 0.9375 position 0.332 0.992 0.1
+  key 1.125 position 0.36 0.98 0.1
+  key 1.3125 position 0.388 0.992 0.1
+  key 1.5 position 0.4 1.02 0.1
+ }
+ ik "hand left" {
+  pole -1 -1 -0.3
+  key 0 position 0.34 1 -0.06
+  key 0.75 position 0.344 1 -0.06
+  key 1.5 position 0.34 1 -0.06
+ }
+ ik "foot right" {
+  pole 1 0 0
+  key 0 position 0 0.09 0.09
+  key 0.75 position 0.004 0.09 0.09
+  key 1.5 position 0 0.09 0.09
+ }
+ ik "foot left" {
+  pole 1 0 0
+  key 0 position 0 0.09 -0.09
+  key 0.75 position 0.004 0.09 -0.09
+  key 1.5 position 0 0.09 -0.09
+ }
+}

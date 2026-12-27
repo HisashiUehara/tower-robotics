@@ -1,0 +1,54 @@
+// 作業員の動き「歩く」（D-12、決定43）。tools/glb/export.mjs で assets/models/crew/actions/walk.glb（骨の動きだけ）に書き出す。
+// rig humanoid の座標: +x が前、+y が上、+z が右。手首・足首の位置を ik で決める。その場で足を運ぶ。前へ進むのはゲーム側（1周期 0.8秒で 0.72m）。ループ。
+rig humanoid {
+ height 1.75
+ bare
+ ik "foot right" {
+  pole 1 0 0
+  key 0 position 0.18 0.09 0.1
+  key 0.1 position 0.09 0.09 0.1
+  key 0.2 position 0 0.09 0.1
+  key 0.3 position -0.09 0.09 0.1
+  key 0.4 position -0.18 0.09 0.1
+  key 0.5 position -0.09 0.189 0.1
+  key 0.6 position 0 0.23 0.1
+  key 0.7 position 0.09 0.189 0.1
+  key 0.8 position 0.18 0.09 0.1
+ }
+ ik "foot left" {
+  pole 1 0 0
+  key 0 position -0.18 0.09 -0.1
+  key 0.1 position -0.09 0.189 -0.1
+  key 0.2 position 0 0.23 -0.1
+  key 0.3 position 0.09 0.189 -0.1
+  key 0.4 position 0.18 0.09 -0.1
+  key 0.5 position 0.09 0.09 -0.1
+  key 0.6 position 0 0.09 -0.1
+  key 0.7 position -0.09 0.09 -0.1
+  key 0.8 position -0.18 0.09 -0.1
+ }
+ ik "hand right" {
+  pole -1 -1 0.3
+  key 0 position -0.12 0.86 0.25
+  key 0.1 position -0.085 0.86 0.25
+  key 0.2 position 0 0.86 0.25
+  key 0.3 position 0.085 0.86 0.25
+  key 0.4 position 0.12 0.86 0.25
+  key 0.5 position 0.085 0.86 0.25
+  key 0.6 position 0 0.86 0.25
+  key 0.7 position -0.085 0.86 0.25
+  key 0.8 position -0.12 0.86 0.25
+ }
+ ik "hand left" {
+  pole -1 -1 -0.3
+  key 0 position 0.12 0.86 -0.25
+  key 0.1 position 0.085 0.86 -0.25
+  key 0.2 position 0 0.86 -0.25
+  key 0.3 position -0.085 0.86 -0.25
+  key 0.4 position -0.12 0.86 -0.25
+  key 0.5 position -0.085 0.86 -0.25
+  key 0.6 position 0 0.86 -0.25
+  key 0.7 position 0.085 0.86 -0.25
+  key 0.8 position 0.12 0.86 -0.25
+ }
+}

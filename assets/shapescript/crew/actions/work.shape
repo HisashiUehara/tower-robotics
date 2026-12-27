@@ -1,0 +1,36 @@
+// 作業員の動き「電線の上で作業する」（D-12、決定43）。tools/glb/export.mjs で assets/models/crew/actions/work.glb（骨の動きだけ）に書き出す。
+// rig humanoid の座標: +x が前、+y が上、+z が右。手首・足首の位置を ik で決める。宙乗りのまま、前の電線で手を動かす（スリーブの処理）。ループ（1.6秒）。
+rig humanoid {
+ height 1.75
+ bare
+ ik "foot right" {
+  pole 1 0 0
+  key 0 position 0.12 0.42 0.2
+  key 0.8 position 0.124 0.42 0.2
+  key 1.6 position 0.12 0.42 0.2
+ }
+ ik "foot left" {
+  pole 1 0 0
+  key 0 position 0.12 0.42 -0.2
+  key 0.8 position 0.124 0.42 -0.2
+  key 1.6 position 0.12 0.42 -0.2
+ }
+ ik "hand right" {
+  pole -1 -1 0.3
+  key 0 position 0.43 0.8 0.07
+  key 0.2 position 0.415 0.842 0.07
+  key 0.4 position 0.38 0.86 0.07
+  key 0.6 position 0.345 0.842 0.07
+  key 0.8 position 0.33 0.8 0.07
+  key 1 position 0.345 0.758 0.07
+  key 1.2 position 0.38 0.74 0.07
+  key 1.4 position 0.415 0.758 0.07
+  key 1.6 position 0.43 0.8 0.07
+ }
+ ik "hand left" {
+  pole -1 -1 -0.3
+  key 0 position 0.4 0.77 -0.04
+  key 0.8 position 0.404 0.77 -0.04
+  key 1.6 position 0.4 0.77 -0.04
+ }
+}

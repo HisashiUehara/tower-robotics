@@ -1,0 +1,34 @@
+// 作業員の動き「手で丸を作る」（D-12、決定43）。tools/glb/export.mjs で assets/models/crew/actions/ok.glb（骨の動きだけ）に書き出す。
+// rig humanoid の座標: +x が前、+y が上、+z が右。手首・足首の位置を ik で決める。完了の合図。両手を頭の上で合わせて丸。2秒。
+rig humanoid {
+ height 1.75
+ bare
+ ik "hand right" {
+  pole 0 0.3 1
+  key 0 position 0.02 0.86 0.24
+  key 0.7 position 0.06 1.86 0.1
+  key 1.6 position 0.06 1.86 0.1
+  key 1.8 position 0.064 1.86 0.1
+  key 2 position 0.06 1.86 0.1
+ }
+ ik "hand left" {
+  pole 0 0.3 -1
+  key 0 position 0.02 0.86 -0.24
+  key 0.7 position 0.06 1.86 -0.1
+  key 1.6 position 0.06 1.86 -0.1
+  key 1.8 position 0.064 1.86 -0.1
+  key 2 position 0.06 1.86 -0.1
+ }
+ ik "foot right" {
+  pole 1 0 0
+  key 0 position 0 0.09 0.09
+  key 1 position 0.004 0.09 0.09
+  key 2 position 0 0.09 0.09
+ }
+ ik "foot left" {
+  pole 1 0 0
+  key 0 position 0 0.09 -0.09
+  key 1 position 0.004 0.09 -0.09
+  key 2 position 0 0.09 -0.09
+ }
+}

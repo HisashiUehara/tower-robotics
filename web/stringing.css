@@ -1,0 +1,46 @@
+/* 延線の画面。style.css の並び・配色を使い、ここには延線にだけ要るものを足す。 */
+.stringing #phase::before { content: "新線の延線 ── "; color: var(--ink2); }
+.stringing #windbox .bar::after { left: 66.67%; } /* 8m/s（12m/s 満タン）: ドローンの上限 */
+.stringing[data-mode=card] #shade, .stringing.paused #shade { opacity: 1; }
+.stringing[data-mode=title] #shade { opacity: 1; background: linear-gradient(90deg, rgb(8 12 20 / .82), rgb(8 12 20 / .5) 55%, rgb(8 12 20 / .12)); }
+.stringing:is([data-mode=walk], [data-mode=sites]) #left { display: none; }
+#pausebox { z-index: 5; }
+.panel .cardtext { font-size: var(--b); line-height: 1.8; color: var(--ink); margin: .4em 0 .2em; }
+.choice span { display: grid; gap: .1em; text-align: left; padding: .5em 0; } .choice small { font-size: var(--xs); color: var(--ink2); font-weight: 500; }
+.forecast { display: block; width: 100%; max-width: 520px; height: auto; border-radius: 6px; margin-top: .3em; }
+#hints button[disabled] { opacity: .45; cursor: not-allowed; }
+
+/* 地図（歩く道・エンジン場とドラム場） */
+.mapwide { left: 50%; top: calc(var(--u) * 76); transform: translateX(-50%); width: min(calc(100vw - 24px), 1320px); max-height: calc(100dvh - var(--u) * 76 - max(70px, var(--u) * 80)); overflow: auto; }
+.mapwide h2 { font-size: var(--b); margin-bottom: .4em; }
+.mapbox { display: flex; flex-wrap: wrap; gap: calc(var(--u) * 16); align-items: flex-start; }
+canvas.map { display: block; border-radius: 8px; cursor: crosshair; touch-action: none; flex: none; }
+.mapinfo { flex: 1 1 300px; min-width: 260px; } .mapinfo table { margin: 0 0 .6em; } .mapinfo p { margin-top: .4em; }
+.mapinfo th { white-space: nowrap; } .mapinfo td { text-align: left; }
+table.sites th, table.sites td { font-size: var(--xs); text-align: left; padding: .3em .5em .3em 0; }
+
+/* 延線の操作 */
+.pull { width: max(300px, calc(var(--u) * 400)); }
+.pull .big { font-size: max(30px, calc(var(--u) * 46)); line-height: 1.1; }
+.pull > p.note { margin-top: .5em; }
+.tension { position: relative; height: 16px; border-radius: 4px; background: var(--track); margin: .2em 0; }
+.tension i { display: block; height: 100%; width: 0; border-radius: 4px; background: currentColor; }
+.tension b { position: absolute; top: -4px; bottom: -4px; width: 2px; background: var(--bad); }
+.tension[data-tone=ok] { color: var(--ok); } .tension[data-tone=warn] { color: var(--warn); } .tension[data-tone=bad] { color: var(--bad); }
+table.margins th, table.margins td { padding: .15em 0; font-size: var(--xs); } table.margins td { text-align: left; padding-left: .6em; }
+canvas.strip { display: block; width: 100%; height: auto; margin-top: .2em; }
+
+/* 精算 */
+.result h3 { margin-top: .6em; font-size: var(--b); }
+.checks { max-width: calc(var(--u) * 800); background: var(--panel); border: 1px solid var(--edge); border-radius: 10px; }
+.checks th { padding-left: 1em; } .checks td { text-align: left; padding-right: 1em; }
+ul.log { margin: .3em 0 1em; padding: .6em 1.6em; max-width: calc(var(--u) * 800); background: var(--panel); border: 1px solid var(--edge); border-radius: 10px; color: var(--ink2); font-size: var(--xs); }
+.result { overflow: auto; max-height: calc(100dvh - var(--u) * 90); }
+.title a { color: var(--accent); }
+
+@media (max-aspect-ratio: 1/1) {
+  .mapwide { position: static; transform: none; width: auto; max-height: 62dvh; }
+  .stringing #left { display: none; }
+  .pull { width: auto; } .pull .big { font-size: 26px; }
+}
+.stringing .result .sub { color: var(--ink); }

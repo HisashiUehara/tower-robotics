@@ -1,0 +1,30 @@
+// 作業員の動き「電線に乗る（宙乗り）」（D-12、決定43）。tools/glb/export.mjs で assets/models/crew/actions/ride.glb（骨の動きだけ）に書き出す。
+// rig humanoid の座標: +x が前、+y が上、+z が右。手首・足首の位置を ik で決める。電線にまたがって座り、両手で前の電線を持つ。電線は rig の y=0.72、x 方向を通る（ゲーム側で体をそこへ置く）。ループ（2秒）。
+rig humanoid {
+ height 1.75
+ bare
+ ik "foot right" {
+  pole 1 0 0
+  key 0 position 0.12 0.42 0.2
+  key 1 position 0.124 0.42 0.2
+  key 2 position 0.12 0.42 0.2
+ }
+ ik "foot left" {
+  pole 1 0 0
+  key 0 position 0.12 0.42 -0.2
+  key 1 position 0.124 0.42 -0.2
+  key 2 position 0.12 0.42 -0.2
+ }
+ ik "hand right" {
+  pole -1 -1 0.3
+  key 0 position 0.34 0.76 0.05
+  key 1 position 0.35 0.77 0.05
+  key 2 position 0.34 0.76 0.05
+ }
+ ik "hand left" {
+  pole -1 -1 -0.3
+  key 0 position 0.34 0.76 -0.05
+  key 1 position 0.344 0.76 -0.05
+  key 2 position 0.34 0.76 -0.05
+ }
+}

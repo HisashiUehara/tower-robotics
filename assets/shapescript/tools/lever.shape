@@ -1,0 +1,18 @@
+// 3tレバー（レバーブロック）。原点 = 箱の中心。上下にフック、横にハンドル、下に鎖。
+detail 16
+color 0.85 0.15 0.12
+cube {
+    size 0.2 0.24 0.12
+}
+cube {
+    size 0.42 0.04 0.04
+    position 0.25 -0.02 0
+}
+cylinder {
+    size 0.03 0.18 0.03
+    position 0 0.2 0
+}
+cylinder {
+    size 0.03 0.5 0.03
+    position 0 -0.37 0
+}

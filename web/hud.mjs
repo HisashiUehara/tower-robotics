@@ -63,8 +63,9 @@ const PANELS = {
     h('h1', '鉄塔請負'), h('p.sub', 'TOWER CONTRACT ── 完全ロボット化された現場を、監督として率いる'),
     h('button.menu', {'data-key': 'Enter'}, h('b', '新しい工事: 基礎＋1段目を建てる'), h('span', '約6〜8分。監督としてロボットに指示を出し、要所は自分で操作')),
     mg.best && h('p.best', `これまでの最高評価: ${mg.best}（${mg.count}回完工）`),
+    h('p.games', 'ほかの工事: ', h('a', {href: './stringing.html'}, '新線の延線'), ' ・ ', h('a', {href: './rewiring.html'}, '既設線の張替')),
     h('p.note', '継手1か所を物理計算で仕上げる「継手の訓練」は、PC版（Python）で遊べます。'),
-    h('p.note', 'ゲーム用の簡略モデルです。実際の工事・安全・設計の判断には使わないでください。')
+    h('p.note.warn', 'これはゲームです。実際の工事や安全の判断には使わないでください')
   ]],
   tutorial({mg}) {
     const [title, lines] = TUTORIAL[mg.page];

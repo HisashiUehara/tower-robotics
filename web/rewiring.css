@@ -1,0 +1,87 @@
+/* 張替の画面（作り直し、D-11）。延線の画面（stringing.css）に、張替にだけ要るものを足す。 */
+.rewiring #phase::before { content: "既設線の張替 ── "; }
+.rewiring #windbox .bar::after { left: 40%; } /* 10m/s（25m/s 満タン）: 作業中止の風速 */
+.stringing[data-mode=accident] #shade { opacity: 1; background: rgb(60 8 8 / .35); }
+.stringing[data-mode=show] #shade { opacity: 0; }
+.result h2[data-tone=bad] { color: var(--bad); }
+p[data-tone=bad] { color: var(--bad); } p[data-tone=warn] { color: var(--warn); }
+
+/* 次にやること（常に1つ、大きく） */
+#next { position: absolute; z-index: 3; top: max(52px, calc(var(--u) * 64)); left: calc(var(--u) * 300); right: calc(var(--u) * 460); padding: .45em 1em .55em; border-radius: 12px; text-align: center;
+  background: rgb(10 16 26 / .86); border: 2px solid var(--accent); box-shadow: 0 6px 24px rgb(0 0 0 / .35); pointer-events: none; }
+#next small { display: block; font-size: var(--xs); color: var(--ink2); letter-spacing: .1em; }
+#next b { display: block; font-size: max(17px, calc(var(--u) * 24)); line-height: 1.3; }
+#next[data-tone=warn] { border-color: var(--warn); } #next[data-tone=warn] b { color: var(--warn); }
+#next[data-tone=bad] { border-color: var(--bad); } #next[data-tone=bad] b { color: var(--bad); }
+.rewiring[data-mode=title] #next, .rewiring[data-mode=result] #next { display: none; }
+
+/* 道具の名前（最初の1回だけ） */
+#labels { position: absolute; inset: 0; pointer-events: none; z-index: 2; overflow: hidden; }
+#labels .label { position: absolute; transform: translate(-50%, -130%); margin: 0; padding: .2em .6em; border-radius: 6px; white-space: nowrap;
+  background: rgb(255 206 84 / .95); color: #1a1408; font-weight: 700; font-size: var(--xs); }
+#labels .label::after { content: ""; position: absolute; left: 50%; top: 100%; border: 6px solid transparent; border-top-color: rgb(255 206 84 / .95); transform: translateX(-50%); }
+
+/* 作業員の頭の上の一言 */
+#crewtags { position: absolute; inset: 0; pointer-events: none; z-index: 2; overflow: hidden; }
+#crewtags .crewtag { position: absolute; transform: translate(-50%, -100%); margin: 0; padding: .1em .5em; border-radius: 6px; white-space: nowrap;
+  background: rgb(10 16 26 / .82); color: var(--ink); font-size: var(--xs); font-weight: 700; border-left: 4px solid var(--c); }
+.crewnote { font-size: var(--xs); color: var(--ink2); line-height: 1.6; border-top: 1px solid var(--edge); padding-top: .4em; }
+.rewiring[data-mode=seemenu] #shade { opacity: .4; }
+
+/* 線の色の凡例 */
+#legend { position: absolute; z-index: 2; left: 16px; bottom: max(64px, calc(var(--u) * 72)); margin: 0; padding: .4em .7em; list-style: none;
+  border-radius: 8px; background: rgb(10 16 26 / .7); font-size: var(--xs); display: none; }
+.rewiring.playing #legend { display: block; }
+#legend li { display: flex; gap: .5em; align-items: center; }
+#legend i { width: 18px; height: 4px; border-radius: 2px; }
+
+/* 見せる工程のカード */
+.card { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); width: max(280px, calc(var(--u) * 380)); }
+.cardtext { line-height: 1.6; } .cardtext.small { font-size: var(--xs); color: var(--ink2); margin: .2em 0 .5em; }
+
+/* 工法を選ぶ */
+.plan { width: min(calc(100vw - 24px), max(360px, calc(var(--u) * 700))); }
+canvas.profile { width: 100%; height: auto; border-radius: 8px; display: block; margin: .3em 0 .5em; }
+
+/* 判断のカード（時間制限つき） */
+#decide { position: absolute; z-index: 4; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(calc(100vw - 24px), calc(var(--u) * 560)); }
+#decide .decide { border: 2px solid var(--bad); }
+.timer { height: 8px; border-radius: 4px; background: rgb(255 255 255 / .12); overflow: hidden; margin-top: .5em; }
+.timer i { display: block; height: 100%; background: var(--warn); }
+
+/* 工程3〜5の操作 */
+.work { width: max(300px, calc(var(--u) * 430)); max-height: calc(100dvh - max(150px, var(--u) * 170)); overflow: auto; }
+.rewiring #toasts { top: max(130px, calc(var(--u) * 150)); }
+.work .big { font-size: max(28px, calc(var(--u) * 40)); line-height: 1.1; margin: 0; }
+.work .big[data-tone=ok] { color: var(--ok); } .work .big[data-tone=warn] { color: var(--warn); } .work .big[data-tone=bad] { color: var(--bad); }
+.opgrid { display: grid; grid-template-columns: 120px 1fr; gap: 12px; align-items: end; }
+.meter .bar { position: relative; height: 130px; width: 46px; margin: .3em auto; border-radius: 8px; background: rgb(255 255 255 / .08); overflow: hidden; }
+.meter .bar i { position: absolute; left: 0; width: 100%; bottom: 0; background: var(--ok); transition: height .08s linear; }
+.meter[data-tone=warn] .bar i { background: var(--warn); } .meter[data-tone=bad] .bar i { background: var(--bad); }
+.meter .green { position: absolute; left: 0; right: 0; bottom: 0; background: rgb(48 200 110 / .18); border-top: 2px dashed var(--ok); }
+.meter .red { position: absolute; left: 0; right: 0; height: 3px; background: var(--bad); }
+.meter .read, .work .read { font-size: var(--xs); text-align: center; margin: .2em 0; }
+button.hold { display: grid; justify-items: center; gap: .1em; width: 100%; padding: .9em .5em; border-radius: 14px; border: 2px solid var(--accent);
+  background: var(--panel); color: var(--ink); font: inherit; cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none; }
+button.hold b { font-size: max(20px, calc(var(--u) * 26)); } button.hold small { color: var(--ink2); font-size: var(--xs); }
+button.hold.on { background: var(--accent); color: #08111f; } button.hold.on small { color: #08111f; }
+.tension { position: relative; height: 12px; border-radius: 6px; background: rgb(255 255 255 / .1); overflow: hidden; margin: .2em 0; }
+.tension i { display: block; height: 100%; background: var(--accent); }
+.tension[data-tone=ok] i { background: var(--ok); } .tension[data-tone=warn] i { background: var(--warn); } .tension[data-tone=bad] i { background: var(--bad); }
+.tension b { position: absolute; top: 0; bottom: 0; width: 3px; background: var(--bad); }
+.fix { margin-top: .6em; border-top: 1px solid var(--edge); padding-top: .4em; }
+canvas.strip { width: 100%; height: auto; display: block; border-radius: 6px; background: rgb(0 0 0 / .25); }
+.fix .choice { margin-top: .4em; width: 100%; opacity: .55; } .fix .choice.ready { opacity: 1; outline: 3px solid var(--ok); }
+.radio { margin-top: .6em; border-top: 1px solid var(--edge); padding-top: .4em; }
+button.chip { display: inline-flex; gap: .4em; align-items: center; padding: .45em .9em; border-radius: 999px; border: 1px solid var(--accent);
+  background: var(--panel); color: var(--ink); font: inherit; font-weight: 700; cursor: pointer; }
+button.chip[disabled] { opacity: .45; cursor: default; }
+ul.talk { list-style: none; margin: .4em 0 0; padding: 0; font-size: var(--xs); min-height: 3.4em; }
+ul.talk li[data-tone=ok] { color: var(--ok); } ul.talk li[data-tone=bad] { color: var(--bad); }
+
+@media (max-aspect-ratio: 1/1) {
+  #next { left: 8px; right: 8px; top: 84px; }
+  .rewiring #toasts { top: 170px; }
+  .work, .card { width: auto; position: static; transform: none; }
+  #legend { display: none !important; }
+}

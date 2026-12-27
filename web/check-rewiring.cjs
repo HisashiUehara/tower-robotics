@@ -1,0 +1,190 @@
+// 張替のブラウザ通しテスト。画面の文字とボタンだけで、タイトルから精算まで遊ぶ。
+// 使い方: npm run build && npm run preview のあと、別のターミナルで npm run test:rewiring
+const assert = require('node:assert/strict');
+const {mkdirSync} = require('node:fs');
+const origin = process.env.TOWER_URL || 'http://127.0.0.1:4173';
+const shots = process.env.TOWER_SCREENSHOTS;
+const {chromium} = require(process.env.TOWER_PLAYWRIGHT || 'playwright-core');
+
+/** ページ側: 時計を手で進め、描画は撮影のときだけ行う（延線の通しテストと同じ）。 */
+function harness(seed) {
+  let x = seed;
+  Math.random = () => ((x = (Math.imul(x, 1664525) + 1013904223) | 0) >>> 0) / 4294967296;
+  let queue = [], now = 0;
+  window.requestAnimationFrame = cb => queue.push(cb);
+  const {port1, port2} = new MessageChannel(), waiting = [];
+  port1.onmessage = () => waiting.shift()();
+  window.pulse = async (n, ms = 50) => {
+    for (now = Math.max(now, performance.now()); n > 0; n--) {
+      now += ms;
+      for (const cb of queue.splice(0)) cb(now);
+      await new Promise(done => { waiting.push(done); port2.postMessage(0); });
+    }
+  };
+  window.paint = false;
+  for (const name of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced']) {
+    const draw = WebGL2RenderingContext.prototype[name];
+    WebGL2RenderingContext.prototype[name] = function (...a) { if (window.paint) draw.apply(this, a); };
+  }
+}
+
+/** ページ側: plan のとおりに遊ぶ。読むのは画面（「次にやること」・計器・カード）だけ。 */
+async function play({plan, touch, until, frames}) {
+  const $ = s => document.querySelector(s), stage = $('#stage'), log = window.playLog ??= {modes: [], hidden: [], did: {}, fixes: 0, held: 0};
+  const text = s => $(s)?.textContent ?? '';
+  const tap = el => {
+    if (!el) throw new Error(`操作ボタンが見つからない: ${stage.dataset.mode} ${stage.dataset.phase}`);
+    el.scrollIntoView({block: 'nearest'});
+    const r = el.getBoundingClientRect(), hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+    if (!el.contains(hit)) log.hidden.push(`${stage.dataset.mode}: ${el.textContent}`);
+    el.dispatchEvent(new MouseEvent('click', {bubbles: true, detail: 1}));
+  };
+  const press = key => touch
+    ? tap([...document.querySelectorAll('#decide button, #panel button, #hints button')].find(b => b.dataset.key === key && !b.disabled))
+    : dispatchEvent(new KeyboardEvent('keydown', {key, cancelable: true}));
+  const holdBtn = () => $('button.hold');
+  const hold = on => {
+    if (touch) { const b = holdBtn(); if (on) tap(b); b.dispatchEvent(new PointerEvent(on ? 'pointerdown' : 'pointerup', {bubbles: true, cancelable: true})); }
+    else dispatchEvent(new KeyboardEvent(on ? 'keydown' : 'keyup', {key: 'ArrowUp', cancelable: true}));
+  };
+  const next = () => text('#next b');
+  const radioOn = () => { const b = $('#panel .radiobtn button'); return b && !b.disabled ? b.textContent : ''; };
+  const deciding = () => !$('#decide').hidden;
+  for (let i = 0, cool = 0, seen = ''; i < frames; i++) {
+    const mode = stage.dataset.mode, head = text('#panel h2');
+    if (mode !== seen) { seen = mode; cool = 3; if (log.modes.at(-1) !== mode) log.modes.push(mode); }
+    if (mode === until) return true;
+    if (cool > 0) { cool--; await pulse(1); continue; }
+    if (mode === 'title') { press(plan.place === 'town' ? '1' : '2'); cool = 3; }
+    else if (mode === 'choose' && /工法/.test(head)) { press(plan.method === 'hanging' ? '1' : '2'); cool = 3; }
+    else if (mode === 'choose' && /防護/.test(head)) { press(plan.protect ? '1' : '2'); cool = 3; }
+    else if (mode === 'choose' && /監視員/.test(head)) { press(plan.monitor ? '1' : '2'); cool = 3; }
+    else if (mode === 'show') { if (plan.skip) { press('Enter'); cool = 3; } }
+    else if (mode === 'release') {
+      const tone = $('.meter')?.dataset.tone, n = next();
+      if (/「巻く」を押して/.test(n)) {
+        const want = plan.wind === 'hold' ? true : tone === 'ok';
+        if (want !== Boolean(log.holding)) { hold(want); log.holding = want; if (want) log.held++; }
+      } else if (log.holding) { hold(false); log.holding = false; }
+      if (/無線で|もう一度/.test(n) && radioOn()) { press('r'); cool = 2; }
+    } else if (mode === 'sleeve') {
+      if (deciding()) { press(plan.windCall === 'go' ? '2' : '1'); log.windCall = plan.windCall ?? 'stop'; cool = 2; }
+      else if (!$('.fix').hidden && (plan.fix === 'spam' || $('.fix .choice').classList.contains('ready'))) { press('f'); log.fixes++; cool = 2; }
+    } else if (mode === 'mount') {
+      const n = next();
+      if (deciding()) { if (plan.counter !== 'late') press({rope: '1', wind_up: '2', stop: '3', none: '4'}[plan.counter]); cool = 2; }
+      else if (/よし/.test(radioOn())) { if (plan.okEarly || /金車に入った|もう一度/.test(n)) press('r'); }
+      else if (/無線で|もう一度/.test(n) && radioOn()) { press('r'); cool = 2; }
+    }
+    await pulse(1, 50);
+  }
+  return false;
+}
+
+async function run(browser, name, plan, {width = 1280, height = 720, touch = false} = {}) {
+  const page = await browser.newPage({viewport: {width, height}, hasTouch: touch, isMobile: touch}), errors = [], external = [];
+  page.setDefaultTimeout(120000);
+  page.on('request', r => { if (!r.url().startsWith(origin) && !/^(data|blob):/.test(r.url())) external.push(r.url()); });
+  page.on('pageerror', e => errors.push(String(e)));
+  page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+  await page.addInitScript(harness, plan.seed ?? 20261226);
+  const snap = async label => {
+    if (!shots) return;
+    await page.evaluate(async () => { window.paint = true; await pulse(1, 16); window.paint = false; });
+    await page.screenshot({path: `${shots}/${name}-${label}.png`});
+  };
+  await page.goto(`${origin}/rewiring.html`);
+  await page.evaluate(async () => { for (let i = 0; i < 200 && document.querySelector('#stage').dataset.mode !== 'title'; i++) await pulse(1); });
+  await snap('0-title');
+  for (const [i, mode] of plan.stops.entries()) {
+    const ok = await page.evaluate(play, {plan, touch, until: mode, frames: 30000});
+    assert.ok(ok, `${name}: ${mode} に着かない（${await page.evaluate(() => {
+      const j = window.rewiring.job;
+      return `${document.querySelector('#stage').dataset.mode} / ${document.querySelector('#next b')?.textContent} / step=${j?.step} neighbor=${j?.neighbor} pending=${j?.pending.length} counter=${j?.st.counter} gust=${j?.gust_name} inserted=${j?.inserted} decision=${j?.decision}`;
+    })}）`);
+    await page.evaluate(() => pulse(12));
+    await snap(`${i + 1}-${mode}`);
+  }
+  const result = await page.evaluate(() => ({
+    rank: document.querySelector('.stamp')?.textContent, text: document.querySelector('#panel').textContent, log: window.playLog
+  }));
+  assert.deepEqual(errors, [], `${name}: エラー`);
+  assert.deepEqual(external, [], `${name}: 外部への通信はしない`);
+  assert.deepEqual(result.log.hidden, [], `${name}: 隠れた操作`);
+  await page.close();
+  return result;
+}
+
+/** 作業員の動き一覧（crew.html）と、見学モード（?see=工程）が動くこと。 */
+async function smoke(browser) {
+  const page = await browser.newPage({viewport: {width: 1280, height: 720}}), errors = [];
+  page.on('pageerror', e => errors.push(String(e)));
+  page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+  // 動き一覧は公開ビルドに入れない（TOWER_CREW=1 npm run build のときだけある）
+  const crew = await page.goto(`${origin}/crew.html`);
+  let n = '公開ビルドには無いので見ない';
+  if (crew.ok() && /crew-viewer|crewViewer|動き一覧/.test(await page.content())) {
+    await page.waitForFunction(() => window.crewViewer, null, {timeout: 60000});
+    n = await page.evaluate(() => window.crewViewer.people.length);
+    assert.ok(n >= 17, `動きが全部ある（${n}）`);
+    n = `${n}種類`;
+  }
+  await page.goto(`${origin}/rewiring.html?see=safety`);
+  const seen = [];
+  for (let i = 0; i < 3; i++) {
+    await page.waitForFunction(() => window.rewiring?.mode === 'show', null, {timeout: 60000});
+    seen.push(await page.evaluate(() => `${window.rewiring.phase}:${Object.keys(window.rewiring.rc.crew.members).join('')}`));
+    await page.keyboard.press('Enter');
+    await page.waitForFunction(() => window.rewiring.mode === 'seemenu', null, {timeout: 60000});
+    await page.keyboard.press('n');
+  }
+  assert.deepEqual(seen, ['safety:ABCED', 'rig:ABCED', 'deploy:ABCED'], '見学: 工程ごとに5人が出る');
+  await page.waitForFunction(() => window.rewiring?.mode === 'release', null, {timeout: 60000});
+  assert.deepEqual(errors, [], '一覧・見学: エラー');
+  await page.close();
+  console.log(`smoke: 動き一覧 ${n}、見学モード ${seen.join(' → ')} → release`);
+}
+
+const STOPS = ['release', 'sleeve', 'mount', 'result'];
+const careful = {place: 'town', method: 'hanging', monitor: true, counter: 'rope', stops: ['show', ...STOPS]};
+const field = {place: 'field', method: 'bare', monitor: false, counter: 'wind_up', skip: true, stops: ['release', 'mount', 'result']};
+const guard = {place: 'town', method: 'bare', protect: true, monitor: false, counter: 'stop', skip: true, stops: STOPS};
+const snap = {place: 'town', method: 'hanging', monitor: false, counter: 'none', wind: 'hold', skip: true, stops: ['release', 'result']};
+const sloppy = {place: 'town', method: 'bare', protect: false, monitor: false, counter: 'none', skip: true, stops: ['release', 'result']};
+const rough = {place: 'town', method: 'hanging', monitor: false, counter: 'late', fix: 'spam', windCall: 'go', okEarly: true, skip: true, stops: STOPS};
+
+(async () => {
+  if (shots) mkdirSync(shots, {recursive: true});
+  const args = process.env.TOWER_SOFTWARE_GL ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : [];
+  const browser = await chromium.launch({executablePath: process.env.TOWER_CHROMIUM || undefined, headless: true, args});
+  const done = r => assert.match(r.text, /張替の準備 完了/, r.text);
+  try {
+    await smoke(browser);
+    if (!process.env.SKIP_CAREFUL) {
+    const a = await run(browser, 'careful', careful);
+    done(a);
+    assert.ok('SA'.includes(a.rank), `丁寧に遊べば A 以上（${a.rank}）`);
+    assert.ok(a.log.fixes >= 3, `反転した吊金車を風の合間に戻した（${a.log.fixes}回）`);
+    assert.match(a.text, /強風のため作業を止めた/);
+    console.log(`careful（住宅地・吊金工法・監視員・振れ止めロープ、見せる工程を最後まで見る）: ランク ${a.rank}、戻した ${a.log.fixes}回`);
+    }
+    const b = await run(browser, 'field', field, {width: 390, height: 844, touch: true});
+    done(b);
+    assert.equal(b.rank, 'S', `田園なら生延線が速くて安い（${b.rank}）`);
+    console.log(`field（田園・生延線・巻き取り・縦長タッチ）: ランク ${b.rank}`);
+    const c = await run(browser, 'guard', guard);
+    done(c);
+    assert.match(c.text, /防護/);
+    console.log(`guard（住宅地・生延線＋防護・作業中止で防ぐ）: ランク ${c.rank}`);
+    const d = await run(browser, 'snap', snap);
+    assert.match(d.text, /事故で工事中止/); assert.match(d.text, /ワイヤが切れた/);
+    console.log(`snap（巻き続けて張力計を振り切る）: ランク ${d.rank}`);
+    const e = await run(browser, 'sloppy', sloppy);
+    assert.match(e.text, /事故で工事中止/); assert.match(e.text, /垂れ込んだ/);
+    console.log(`sloppy（住宅地で防護なしの生延線）: ランク ${e.rank}`);
+    const f = await run(browser, 'rough', rough);
+    assert.match(f.text, /安全違反/); assert.match(f.text, /手戻り/);
+    assert.ok('CD'.includes(f.rank), `雑に遊ぶと C 以下（${f.rank}）`);
+    console.log(`rough（強風で続行・戻すを連打・判断が遅れる・早い「よし」）: ランク ${f.rank} ${f.text.includes('事故') ? '（事故）' : ''}`);
+  } finally { await browser.close(); }
+})().catch(e => { console.error(e); process.exitCode = 1; });

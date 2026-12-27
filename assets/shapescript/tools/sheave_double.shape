@@ -1,0 +1,27 @@
+// 二輪金車の枠。滑車2つを線の方向に並べる。原点 = 電線が乗る溝の上。
+detail 24
+color 1 0.78 0.15
+cube {
+    size 0.8 0.1 0.03
+    position 0 -0.3 0.1
+}
+cube {
+    size 0.8 0.1 0.03
+    position 0 -0.3 -0.1
+}
+cube {
+    size 0.12 0.75 0.03
+    position 0 0.05 0.1
+}
+cube {
+    size 0.12 0.75 0.03
+    position 0 0.05 -0.1
+}
+cube {
+    size 0.16 0.06 0.23
+    position 0 0.42 0
+}
+cylinder {
+    size 0.05 0.3 0.05
+    position 0 0.56 0
+}

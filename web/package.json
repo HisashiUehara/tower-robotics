@@ -5,8 +5,10 @@
   "scripts": {
     "dev": "vite --host 127.0.0.1",
     "build": "vite build --base ./",
-    "test": "node --test model.test.mjs",
+    "test": "node --test model.test.mjs stringing-model.test.mjs rewiring-model.test.mjs",
     "test:browser": "node check.cjs",
+    "test:stringing": "node check-stringing.cjs",
+    "test:rewiring": "node check-rewiring.cjs",
     "preview": "vite preview --host 127.0.0.1",
     "postbuild": "node copy-licenses.mjs"
   },

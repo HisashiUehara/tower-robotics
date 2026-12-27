@@ -7,13 +7,31 @@ One definition feeds two outputs, so the two never drift apart:
 
 All units are metres, world frame Z-up, tower base centre at the origin
 (the scene builder places it on site).
+
+The numbers (sizes, member radii, erection order) live in a stage JSON file,
+assets/stages/towers/standard_50m.json, so a stage can be swapped without code.
 """
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass, field
+from functools import lru_cache
+from pathlib import Path
 
 import numpy as np
+
+SPEC_PATH = Path(__file__).resolve().parents[2] / "assets" / "stages" / "towers" / "standard_50m.json"
+
+
+@lru_cache(maxsize=None)
+def _read_spec(path: str) -> str:
+    return Path(path).read_text(encoding="utf-8")
+
+
+def load_spec(path: Path | str = SPEC_PATH) -> dict:
+    """The tower stage file (a fresh copy, safe to modify)."""
+    return json.loads(_read_spec(str(path)))
 
 Vec = tuple[float, float, float]
 
@@ -31,18 +49,27 @@ class Member:
 
 @dataclass
 class TowerDesign:
-    base_width: float = 8.0  # leg spacing at ground (m)
-    waist_width: float = 2.6  # leg spacing at the top of the body (m)
-    body_height: float = 30.0
-    panels: int = 6  # body panels = erection levels
-    arm_levels: tuple[float, ...] = (32.0, 38.0, 44.0)  # crossarm heights
-    arm_length: float = 6.0
-    peak_height: float = 50.0
+    base_width: float  # leg spacing at ground (m)
+    waist_width: float  # leg spacing at the top of the body (m)
+    body_height: float
+    panels: int  # body panels = erection levels
+    top_leg_height: float  # the top section's legs end here
+    top_width_ratio: float  # leg spacing there, as a fraction of the waist
+    peak_height: float
+    arm_levels: tuple[float, ...]  # crossarm heights; one arm on each side per level
+    arm_length: float  # from the waist face to the tip
+    arm_post_height: float
+    radius: dict[str, float]
     members: list[Member] = field(default_factory=list)
 
     def half_width(self, z: float) -> float:
-        t = min(max(z / self.body_height, 0.0), 1.0)
-        return 0.5 * (self.base_width + (self.waist_width - self.base_width) * t)
+        """Half the leg spacing at height z: the body tapers to the waist, the top section beyond it."""
+        if z <= self.body_height:
+            t = max(z / self.body_height, 0.0)
+            return 0.5 * (self.base_width + (self.waist_width - self.base_width) * t)
+        hw = self.waist_width / 2
+        t = min((z - self.body_height) / (self.top_leg_height - self.body_height), 1.0)
+        return hw * (1.0 + (self.top_width_ratio - 1.0) * t)
 
 
 def _corners(half: float, z: float) -> list[Vec]:
@@ -53,36 +80,51 @@ def _body_panel(d: TowerDesign, i: int) -> list[Member]:
     z0 = d.body_height * i / d.panels
     z1 = d.body_height * (i + 1) / d.panels
     lo, hi = _corners(d.half_width(z0), z0), _corners(d.half_width(z1), z1)
+    r = d.radius
     out: list[Member] = []
     for k in range(4):
         n = (k + 1) % 4
-        out.append(Member(lo[k], hi[k], 0.11, "leg", i))
-        out.append(Member(hi[k], hi[n], 0.06, "horizontal", i))
-        out.append(Member(lo[k], hi[n], 0.045, "brace", i))
-        out.append(Member(lo[n], hi[k], 0.045, "brace", i))
+        out.append(Member(lo[k], hi[k], r["leg"], "leg", i))
+        out.append(Member(hi[k], hi[n], r["horizontal"], "horizontal", i))
+        out.append(Member(lo[k], hi[n], r["brace"], "brace", i))
+        out.append(Member(lo[n], hi[k], r["brace"], "brace", i))
     return out
+
+
+def _arm(d: TowerDesign, z: float, sx: float, level: int) -> list[Member]:
+    """One crossarm on the +x (sx=1) or -x face. Its roots sit on the tapering top-section legs."""
+    h, h_post = d.half_width(z), d.half_width(z + d.arm_post_height)
+    tip = (sx * (d.waist_width / 2 + d.arm_length), 0.0, z)
+    post_top = (sx * h_post, 0.0, z + d.arm_post_height)
+    chord, web = d.radius["arm_chord"], d.radius["arm_web"]
+    return [
+        Member((sx * h, h, z), tip, chord, "arm", level),
+        Member((sx * h, -h, z), tip, chord, "arm", level),
+        Member((sx * h, 0.0, z), post_top, web, "arm", level),
+        Member(post_top, tip, web, "arm", level),
+    ]
 
 
 def _top_section(d: TowerDesign) -> list[Member]:
     level = d.panels
-    hw = d.waist_width / 2
-    top = _corners(hw * 0.8, d.peak_height - 4.0)
-    body = _corners(hw, d.body_height)
-    out = [Member(body[k], top[k], 0.09, "leg", level) for k in range(4)]
+    top = _corners(d.half_width(d.top_leg_height), d.top_leg_height)
+    body = _corners(d.half_width(d.body_height), d.body_height)
+    out = [Member(body[k], top[k], d.radius["top_leg"], "leg", level) for k in range(4)]
     for z in d.arm_levels:
         for sx in (1.0, -1.0):
-            root = (sx * hw, 0.0, z)
-            tip = (sx * (hw + d.arm_length), 0.0, z)
-            out.append(Member((sx * hw, hw, z), tip, 0.05, "arm", level))
-            out.append(Member((sx * hw, -hw, z), tip, 0.05, "arm", level))
-            out.append(Member(root, (sx * hw, 0.0, z + 1.5), 0.04, "arm", level))
-            out.append(Member((sx * hw, 0.0, z + 1.5), tip, 0.04, "arm", level))
-    out += [Member(top[k], (0.0, 0.0, d.peak_height), 0.05, "peak", level) for k in range(4)]
+            out += _arm(d, z, sx, level)
+    out += [Member(top[k], (0.0, 0.0, d.peak_height), d.radius["peak"], "peak", level) for k in range(4)]
     return out
 
 
-def build_design(**overrides) -> TowerDesign:
-    d = TowerDesign(**overrides)
+def design_from_spec(spec: dict, **overrides) -> TowerDesign:
+    dims = {**spec["dimensions"], **overrides}
+    dims["arm_levels"] = tuple(dims["arm_levels"])
+    return TowerDesign(**dims, radius=dict(spec["member_radius"]))
+
+
+def build_design(spec: dict | None = None, **overrides) -> TowerDesign:
+    d = design_from_spec(spec or load_spec(), **overrides)
     for i in range(d.panels):
         d.members.extend(_body_panel(d, i))
     d.members.extend(_top_section(d))

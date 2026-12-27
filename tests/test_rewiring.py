@@ -1,0 +1,122 @@
+from towersim.rewiring.drive import drive
+from towersim.rewiring.model import Job, Line, gust, load_stage
+
+CAREFUL = {"place": "town", "method": "hanging", "wind_call": "stop", "fix": "lull", "counter": "rope"}
+
+
+def test_one_l_is_the_plus_y_side_and_two_l_is_live():
+    line = Line()
+    assert line.point(0, "1L", "上相")[1] > 0 > line.point(0, "2L", "上相")[1]
+    assert line.circuit("2L")["live"] and not line.circuit("1L")["live"]
+
+
+def test_bare_stringing_sags_far_more_than_hanging_blocks():
+    line = Line()
+    assert line.work_sag("bare", 6000) > 2 * line.work_sag("hanging", 6000)
+    assert line.blocks() == 9  # 300m に約30m間隔
+
+
+def test_what_is_under_the_span_decides_the_method():
+    line = Line()
+    bare, hang = line.work_sag("bare", 6000), line.work_sag("hanging", 6000)
+    assert min(m for _, m in line.under_margins("town", bare)) < 0  # 住宅地: 生延線は民家に垂れ込む
+    assert min(m for _, m in line.under_margins("town", hang)) > 0
+    assert min(m for _, m in line.under_margins("field", bare)) > 0  # 田園: 生延線でも大丈夫
+
+
+def test_gust_has_lulls_to_fix_the_blocks():
+    g = load_stage()["gusts"]["work"]
+    vals = [gust(g, 4, s / 4) for s in range(4 * 6, 4 * 30)]
+    assert max(vals) > g["flip_wind"] and min(vals) <= g["fix_max_wind"]
+
+
+def test_careful_hanging_in_town_finishes_with_all_checks():
+    job = drive(CAREFUL)
+    r = job.settle()
+    assert r.outcome == "完了", job.log
+    assert all(ok for _, _, ok in r.checks), r.checks
+    assert job.st.flips == 3 and job.flipped == 0
+
+
+def test_auto_steps_cannot_fail():
+    job = Job(method="hanging")
+    assert [job.auto() for _ in range(3)] == ["safety", "rig", "deploy"] and job.step == "release"
+    assert not job.st.violations and not job.st.accident
+    bare = Job(method="bare")
+    assert [bare.auto() for _ in range(2)] == ["safety", "rig"] and bare.step == "release"
+
+
+def test_bare_in_town_needs_protection():
+    assert "民家" in drive({**CAREFUL, "method": "bare"}).st.accident
+    job = drive({**CAREFUL, "method": "bare", "protect": True})
+    assert job.st.done and not job.st.accident
+
+
+def test_bare_in_the_field_is_cheaper_than_hanging():
+    bare = drive({**CAREFUL, "place": "field", "method": "bare"}).settle()
+    hang = drive({**CAREFUL, "place": "field"}).settle()
+    assert bare.outcome == hang.outcome == "完了" and bare.total > hang.total
+
+
+def test_bare_swings_into_2l_unless_prevented():
+    base = {**CAREFUL, "place": "field", "method": "bare"}
+    assert "地絡" in drive({**base, "counter": "none"}).st.accident
+    assert "地絡" in drive({**base, "counter": "late"}).st.accident  # 決められなかった
+    for c in ("rope", "wind_up", "stop"):
+        job = drive({**base, "counter": c})
+        assert job.st.done, (c, job.st.accident)
+    assert drive({**base, "counter": "late", "monitor": True}).st.accident  # 監視員がいても決めなければ同じ
+
+
+def test_hanging_keeps_the_line_away_from_2l_even_without_action():
+    assert drive({**CAREFUL, "counter": "none"}).st.done
+
+
+def test_holding_the_wind_button_snaps_the_wire():
+    job = drive({**CAREFUL, "wind": "hold"})
+    assert "切れた" in job.st.accident
+
+
+def test_removing_the_clamp_too_early_runs_the_line():
+    assert "走った" in drive({**CAREFUL, "early_stop": True}).st.accident
+
+
+def test_not_confirming_stop_is_a_violation():
+    job = drive({**CAREFUL, "no_stop": True})
+    assert job.st.done and any("止め" in v for v in job.st.violations)
+
+
+def test_working_on_in_strong_wind_is_a_violation():
+    job = drive({**CAREFUL, "wind_call": "go"})
+    assert job.st.done and any("風速" in v for v in job.st.violations)
+    assert drive(CAREFUL).st.minutes > job.st.minutes - 30  # 止めると時間はかかる
+
+
+def test_flipped_blocks_must_be_fixed_in_the_lulls():
+    assert "落線" in drive({**CAREFUL, "fix": "never"}).st.accident
+    spam = drive({**CAREFUL, "fix": "spam"})
+    assert spam.st.fix_fails > 0  # 強い風の中で押すと失敗する
+
+
+def test_bare_has_no_flips():
+    job = drive({**CAREFUL, "place": "field", "method": "bare"})
+    assert job.st.flips == 0
+
+
+def test_ok_before_inserted_is_rework():
+    job = drive({**CAREFUL, "ok_early": True})
+    assert job.st.done and job.st.reworks
+
+
+def test_radio_mishear_is_shown_and_can_be_corrected():
+    job = Job(draws=[0.0, 0.9])
+    while job.step != "release":
+        job.auto()
+    job.radio("巻け")
+    out = []
+    for _ in range(10):
+        out += job.tick(0.25)
+    assert job.neighbor == "緩め" and any(k == "mishear" for k, _ in out)
+    for _ in range(20):
+        job.tick(0.25, True)
+    assert job.tool == 0  # 隣が巻いていないので、力は移らない

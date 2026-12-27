@@ -1,0 +1,36 @@
+// 作業員の動き「旗を上げて知らせる」（D-12、決定43）。tools/glb/export.mjs で assets/models/crew/actions/flag.glb（骨の動きだけ）に書き出す。
+// rig humanoid の座標: +x が前、+y が上、+z が右。手首・足首の位置を ik で決める。監視員が右手の旗を高く上げて振る。ループ（1.2秒）。
+rig humanoid {
+ height 1.75
+ bare
+ ik "hand right" {
+  pole 0 -1 1
+  key 0 position 0.08 1.8 0.27
+  key 0.15 position 0.08 1.8 0.355
+  key 0.3 position 0.08 1.8 0.39
+  key 0.45 position 0.08 1.8 0.355
+  key 0.6 position 0.08 1.8 0.27
+  key 0.75 position 0.08 1.8 0.185
+  key 0.9 position 0.08 1.8 0.15
+  key 1.05 position 0.08 1.8 0.185
+  key 1.2 position 0.08 1.8 0.27
+ }
+ ik "hand left" {
+  pole -1 -1 -0.3
+  key 0 position 0.02 0.86 -0.24
+  key 0.6 position 0.024 0.86 -0.24
+  key 1.2 position 0.02 0.86 -0.24
+ }
+ ik "foot right" {
+  pole 1 0 0
+  key 0 position 0 0.09 0.09
+  key 0.6 position 0.004 0.09 0.09
+  key 1.2 position 0 0.09 0.09
+ }
+ ik "foot left" {
+  pole 1 0 0
+  key 0 position 0 0.09 -0.09
+  key 0.6 position 0.004 0.09 -0.09
+  key 1.2 position 0 0.09 -0.09
+ }
+}

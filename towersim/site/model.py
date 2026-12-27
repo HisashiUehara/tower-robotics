@@ -16,14 +16,14 @@ from dataclasses import dataclass, field
 import numpy as np
 
 from towersim.game.scoring import Settlement, rank
-from towersim.scene.tower import build_design
+from towersim.scene.tower import build_design, load_spec
 
 # ---------------------------------------------------------------- design (tower frame, metres)
 STUB_TOP = 0.6  # the footing's stub angle sticks out to here; the first leg splices onto it
 BASE = 8.0  # 根開き (design)
 DIAG = BASE * np.sqrt(2.0)
 KIND_NAME = {"leg": "主柱", "horizontal": "水平材", "brace": "筋交い"}
-BUNDLES = ("leg", "horizontal", "brace")  # also the erection order
+BUNDLES = tuple(load_spec()["erection_order"])  # also the erection order (stage JSON)
 BUNDLE_NAME = {"leg": "主柱材", "horizontal": "水平材", "brace": "筋交い材"}
 
 

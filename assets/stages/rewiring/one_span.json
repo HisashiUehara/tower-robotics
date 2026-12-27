@@ -1,0 +1,79 @@
+{
+  "name": "1径間の張替（1L上相）",
+  "note": "ゲーム用の簡略な現場。単位はメートル・分（作業時間）・秒（突風などの出来事）・円・N。1L は +y 側（停止）、2L は −y 側（送電中）。",
+  "tower": "towers/standard_50m.json",
+  "towers": [
+    {"id": "No.1", "x": 0, "y": 0},
+    {"id": "No.2", "x": 300, "y": 0}
+  ],
+  "sheave": {"arm_index": 2, "side": 1, "tip_inset": 0.3, "drop": 1.2},
+  "map": {"x": [-160, 460], "y": [-220, 220]},
+  "ground": {"hills": [{"x": 150, "y": -130, "h": 10, "r": 120}]},
+  "features": [
+    {"type": "forest", "name": "杉林", "height": 16, "points": [[70, 50], [230, 45], [240, 170], [60, 175]]}
+  ],
+  "clearance": {"road": 6, "river": 3, "forest": 0, "ground": 1},
+  "sites": {"west": [], "east": []},
+  "lines": [{"id": "conductor", "name": "電線", "w": 16.0, "back_tension": 20000}],
+  "circuits": [
+    {"id": "1L", "name": "第1回線", "side": 1, "live": false},
+    {"id": "2L", "name": "第2回線", "side": -1, "live": true}
+  ],
+  "phases": [
+    {"id": "上相", "arm_index": 2},
+    {"id": "中相", "arm_index": 1},
+    {"id": "下相", "arm_index": 0}
+  ],
+  "target": {"circuit": "1L", "phase": "上相"},
+  "conductor": {"w": 16.0, "diameter": 0.0285, "hold_tension": 20000, "work_tension": 6000, "drop": 1.2},
+  "mounts": [{"id": "arm_tip", "name": "アーム先", "inset": 0.3}],
+  "places": [
+    {"id": "town", "name": "住宅地", "note": "径間の下に県道・民家・配電線がある",
+     "under": [
+       {"kind": "road", "name": "県道", "at": 105, "width": 9, "height": 0, "margin": 6},
+       {"kind": "house", "name": "民家", "at": 158, "width": 12, "height": 9, "margin": 3},
+       {"kind": "line", "name": "配電線", "at": 228, "width": 2, "height": 10, "margin": 2}
+     ]},
+    {"id": "field", "name": "田園", "note": "径間の下は田んぼだけ",
+     "under": [
+       {"kind": "field", "name": "田んぼ", "at": 150, "width": 180, "height": 0, "margin": 1}
+     ]}
+  ],
+  "methods": [
+    {"id": "hanging", "name": "吊金工法", "setup_min": 40, "yen": 90000, "flips": true,
+     "note": "吊金車を約30m間隔に展開して、電線を下から支える。垂れ込みが小さい。風で吊金車が反転することがある"},
+    {"id": "bare", "name": "生延線（吊金なし）", "setup_min": 0, "yen": 0, "flips": false,
+     "note": "段取りは早いが、電線がかなり垂れ込む。下に物があると防護（足場・ネット）が要る"}
+  ],
+  "hanging": {"spacing": 30, "block_drop": 1.5, "block_yen": 10000},
+  "protection": {"name": "防護（足場・ネット）", "minutes": 60, "yen": 300000},
+  "live": {"voltage": "154kV（ゲーム用）", "clearance": 4.0, "warn": 7.0},
+  "wind": {"base": 4, "stop": 10, "air": 1.2, "cd": 1.0, "toward": -1},
+  "release": {"capacity": 29400, "accel": 3000, "decay": 12000, "speed_max": 6000, "shock": 2.0, "green": 0.8, "done_ratio": 0.05},
+  "gusts": {
+    "work": {"start_s": 3, "peak": 11, "rise_s": 4, "hold_s": 28, "fall_s": 6, "wobble": 5, "wobble_s": 4,
+             "flip_wind": 9, "fix_max_wind": 7, "fix_limit_s": 26, "flips": 3},
+    "swing": {"peak": 24, "rise_s": 8, "hold_s": 10, "fall_s": 8, "wobble": 0, "wobble_s": 4}
+  },
+  "sleeve_s": 16,
+  "insert_s": 6,
+  "countermeasures": {
+    "decide_s": 4,
+    "rope": {"name": "振れ止めロープ", "factor": 0.45, "rig_s": 3, "yen": 60000},
+    "wind_up": {"name": "巻き取り", "target": 9500, "rate": 2500},
+    "stop": {"name": "作業中止", "secure_s": 4},
+    "none": {"name": "何もしない"},
+    "monitor": {"name": "監視員", "yen": 40000, "lead_s": 5}
+  },
+  "radio": {"reply_s": 1.5, "mishear_chance": 0.25,
+            "mishear": {"巻け": "緩め", "緩め": "巻け", "止め": "巻け", "よし": "止め"}},
+  "minutes": {"safety": 15, "rig": 25, "radio": 1, "clamp_off": 15, "sleeve": 50, "mount": 20, "insert": 15,
+              "fix_fail": 1, "rework_stop": 10, "unseated": 40},
+  "time_scale": 0.5,
+  "contract": {
+    "payout": 1800000, "deadline_min": 230,
+    "early_yen_per_min": 2000, "early_cap": 0.15, "late_yen_per_min": 6000, "late_cap": 0.5,
+    "crew_yen_per_min": 3000, "violation_rate": 0.15, "accident_rate": 0.30,
+    "rank": [["S", 0.48], ["A", 0.4], ["B", 0.32], ["C", 0.2], ["D", -1000000000]]
+  }
+}

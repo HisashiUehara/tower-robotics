@@ -1,0 +1,34 @@
+// 作業員の動き「吊金車を起こす」（D-12、決定43）。tools/glb/export.mjs で assets/models/crew/actions/lift.glb（骨の動きだけ）に書き出す。
+// rig humanoid の座標: +x が前、+y が上、+z が右。手首・足首の位置を ik で決める。宙乗りのまま、前上の吊金車を両手でつかんで押し上げる。2秒。
+rig humanoid {
+ height 1.75
+ bare
+ ik "foot right" {
+  pole 1 0 0
+  key 0 position 0.12 0.42 0.2
+  key 1 position 0.124 0.42 0.2
+  key 2 position 0.12 0.42 0.2
+ }
+ ik "foot left" {
+  pole 1 0 0
+  key 0 position 0.12 0.42 -0.2
+  key 1 position 0.124 0.42 -0.2
+  key 2 position 0.12 0.42 -0.2
+ }
+ ik "hand right" {
+  pole -1 -1 0.3
+  key 0 position 0.34 0.76 0.05
+  key 0.6 position 0.42 1.3 0.1
+  key 1.2 position 0.46 1.62 0.08
+  key 1.6 position 0.44 1.55 0.08
+  key 2 position 0.34 0.76 0.05
+ }
+ ik "hand left" {
+  pole -1 -1 -0.3
+  key 0 position 0.34 0.76 -0.05
+  key 0.6 position 0.42 1.3 -0.1
+  key 1.2 position 0.46 1.62 -0.08
+  key 1.6 position 0.44 1.55 -0.08
+  key 2 position 0.34 0.76 -0.05
+ }
+}

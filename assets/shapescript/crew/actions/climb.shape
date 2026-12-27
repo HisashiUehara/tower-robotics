@@ -1,0 +1,62 @@
+// 作業員の動き「鉄塔を昇る」（D-12、決定43）。tools/glb/export.mjs で assets/models/crew/actions/climb.glb（骨の動きだけ）に書き出す。
+// rig humanoid の座標: +x が前、+y が上、+z が右。手首・足首の位置を ik で決める。体を上げるのはゲーム側（1周期 1.2秒で 0.4m）。右手と左足、左手と右足が組。降りるときは逆に再生する。ループ。
+rig humanoid {
+ height 1.75
+ bare
+ ik "hand right" {
+  pole -1 -1 0.3
+  key 0 position 0.3 1.72 0.2
+  key 0.12 position 0.3 1.663 0.2
+  key 0.24 position 0.3 1.606 0.2
+  key 0.36 position 0.3 1.549 0.2
+  key 0.48 position 0.3 1.491 0.2
+  key 0.6 position 0.3 1.434 0.2
+  key 0.72 position 0.3 1.377 0.2
+  key 0.84 position 0.24 1.32 0.2
+  key 0.96 position 0.24 1.453 0.2
+  key 1.08 position 0.24 1.587 0.2
+  key 1.2 position 0.3 1.72 0.2
+ }
+ ik "hand left" {
+  pole -1 -1 -0.3
+  key 0 position 0.3 1.434 -0.2
+  key 0.12 position 0.3 1.377 -0.2
+  key 0.24 position 0.24 1.32 -0.2
+  key 0.36 position 0.24 1.453 -0.2
+  key 0.48 position 0.24 1.587 -0.2
+  key 0.6 position 0.3 1.72 -0.2
+  key 0.72 position 0.3 1.663 -0.2
+  key 0.84 position 0.3 1.606 -0.2
+  key 0.96 position 0.3 1.549 -0.2
+  key 1.08 position 0.3 1.491 -0.2
+  key 1.2 position 0.3 1.434 -0.2
+ }
+ ik "foot left" {
+  pole 1 0 0
+  key 0 position 0.24 0.52 -0.12
+  key 0.12 position 0.24 0.463 -0.12
+  key 0.24 position 0.24 0.406 -0.12
+  key 0.36 position 0.24 0.349 -0.12
+  key 0.48 position 0.24 0.291 -0.12
+  key 0.6 position 0.24 0.234 -0.12
+  key 0.72 position 0.24 0.177 -0.12
+  key 0.84 position 0.16 0.12 -0.12
+  key 0.96 position 0.16 0.253 -0.12
+  key 1.08 position 0.16 0.387 -0.12
+  key 1.2 position 0.24 0.52 -0.12
+ }
+ ik "foot right" {
+  pole 1 0 0
+  key 0 position 0.24 0.234 0.12
+  key 0.12 position 0.24 0.177 0.12
+  key 0.24 position 0.16 0.12 0.12
+  key 0.36 position 0.16 0.253 0.12
+  key 0.48 position 0.16 0.387 0.12
+  key 0.6 position 0.24 0.52 0.12
+  key 0.72 position 0.24 0.463 0.12
+  key 0.84 position 0.24 0.406 0.12
+  key 0.96 position 0.24 0.349 0.12
+  key 1.08 position 0.24 0.291 0.12
+  key 1.2 position 0.24 0.234 0.12
+ }
+}
