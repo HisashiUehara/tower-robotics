@@ -51,8 +51,8 @@ test('PC版と一致: 工程1〜5を決まった遊び方で通す（工法・�
   }
 });
 
-test('比較データに、完了と事故（垂れ込み・地絡・落線・切断・走る）がそろっている', () => {
+test('比較データに、完了と事故（垂れ込み・地絡・専用クランプ・切断・走る）がそろっている', () => {
   const acc = native.runs.map(r => r.stats.accident).join(' ');
-  for (const w of ['民家', '地絡', '落線', '切れた', '走った']) assert.ok(acc.includes(w), w);
+  for (const w of ['民家', '地絡', '専用クランプ', '切れた', '走った']) assert.ok(acc.includes(w), w);
   assert.ok(native.runs.some(r => r.result.outcome === '完了'));
 });

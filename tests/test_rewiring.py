@@ -24,10 +24,10 @@ def test_what_is_under_the_span_decides_the_method():
     assert min(m for _, m in line.under_margins("field", bare)) > 0  # 田園: 生延線でも大丈夫
 
 
-def test_gust_has_lulls_to_fix_the_blocks():
-    g = load_stage()["gusts"]["work"]
-    vals = [gust(g, 4, s / 4) for s in range(4 * 6, 4 * 30)]
-    assert max(vals) > g["flip_wind"] and min(vals) <= g["fix_max_wind"]
+def test_deploy_gust_flips_a_block_and_then_calms_down():
+    g = load_stage()["gusts"]["deploy"]
+    vals = [gust(g, 4, s / 4) for s in range(0, 4 * 20)]
+    assert max(vals) > g["flip_wind"] and vals[-1] <= g["fix_max_wind"]
 
 
 def test_careful_hanging_in_town_finishes_with_all_checks():
@@ -35,12 +35,12 @@ def test_careful_hanging_in_town_finishes_with_all_checks():
     r = job.settle()
     assert r.outcome == "完了", job.log
     assert all(ok for _, _, ok in r.checks), r.checks
-    assert job.st.flips == 3 and job.flipped == 0
+    assert job.st.flips == 1 and job.flipped == 0 and not job.st.rope_cuts
 
 
 def test_auto_steps_cannot_fail():
     job = Job(method="hanging")
-    assert [job.auto() for _ in range(3)] == ["safety", "rig", "deploy"] and job.step == "release"
+    assert [job.auto() for _ in range(2)] == ["safety", "pilot"] and job.step == "deploy"  # 展開は直接操作
     assert not job.st.violations and not job.st.accident
     bare = Job(method="bare")
     assert [bare.auto() for _ in range(2)] == ["safety", "rig"] and bare.step == "release"
@@ -92,10 +92,29 @@ def test_working_on_in_strong_wind_is_a_violation():
     assert drive(CAREFUL).st.minutes > job.st.minutes - 30  # 止めると時間はかかる
 
 
-def test_flipped_blocks_must_be_fixed_in_the_lulls():
-    assert "落線" in drive({**CAREFUL, "fix": "never"}).st.accident
+def test_flipped_blocks_must_be_fixed_during_the_deploy():
+    never = drive({**CAREFUL, "fix": "never"})  # 戻さずに曳行を続ける
+    assert never.st.rope_cuts == 1 and any("巻き付いて切れた" in r for r in never.st.reworks)
     spam = drive({**CAREFUL, "fix": "spam"})
     assert spam.st.fix_fails > 0  # 強い風の中で押すと失敗する
+    leave = drive({**CAREFUL, "fix": "leave"})  # 反転を残したまま展開を終える
+    assert "専用クランプ" in leave.st.accident
+
+
+def test_clamps_stay_on_until_the_deploy_is_done():
+    from towersim.rewiring.model import Job
+    job = Job()
+    seen = []
+    while job.step != "release":
+        seen.append((job.step, job.clamp_load > 0))
+        if job.step == "deploy":
+            while job.step == "deploy":
+                job.tick(0.25, not job.flipped)
+                if job.flipped and job.wind() <= job.stage["gusts"]["deploy"]["fix_max_wind"]:
+                    job.fix()
+        else:
+            job.auto()
+    assert [s for s, _ in seen] == ["safety", "pilot", "deploy", "rig"] and all(on for _, on in seen)
 
 
 def test_bare_has_no_flips():
@@ -109,7 +128,7 @@ def test_ok_before_inserted_is_rework():
 
 
 def test_radio_mishear_is_shown_and_can_be_corrected():
-    job = Job(draws=[0.0, 0.9])
+    job = Job(method="bare", draws=[0.0, 0.9])
     while job.step != "release":
         job.auto()
     job.radio("巻け")

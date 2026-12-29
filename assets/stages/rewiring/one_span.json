@@ -40,19 +40,21 @@
      ]}
   ],
   "methods": [
-    {"id": "hanging", "name": "吊金工法", "setup_min": 40, "yen": 90000, "flips": true,
-     "note": "吊金車を約30m間隔に展開して、電線を下から支える。垂れ込みが小さい。風で吊金車が反転することがある"},
+    {"id": "hanging", "name": "吊金工法", "setup_min": 0, "yen": 90000, "flips": true,
+     "note": "宙乗り機の作業員が曳行ロープを引いて、吊金車を約30m間隔に展開する。垂れ込みが小さい。展開の途中、風で吊金車が反転することがある"},
     {"id": "bare", "name": "生延線（吊金なし）", "setup_min": 0, "yen": 0, "flips": false,
      "note": "段取りは早いが、電線がかなり垂れ込む。下に物があると防護（足場・ネット）が要る"}
   ],
   "hanging": {"spacing": 30, "block_drop": 1.5, "block_yen": 10000},
+  "deploy": {"speed": 7.5, "wrap_s": 2.5, "note": "speed: 曳行の速さ（m/秒、ゲーム用）。wrap_s: 反転したまま、風が強いうちに曳行を続けて、曳行ロープが巻き付いて切れるまでの秒数"},
   "protection": {"name": "防護（足場・ネット）", "minutes": 60, "yen": 300000},
   "live": {"voltage": "154kV（ゲーム用）", "clearance": 4.0, "warn": 7.0},
   "wind": {"base": 4, "stop": 10, "air": 1.2, "cd": 1.0, "toward": -1},
   "release": {"capacity": 29400, "accel": 3000, "decay": 12000, "speed_max": 6000, "shock": 2.0, "green": 0.8, "done_ratio": 0.05},
   "gusts": {
-    "work": {"start_s": 3, "peak": 11, "rise_s": 4, "hold_s": 28, "fall_s": 6, "wobble": 5, "wobble_s": 4,
-             "flip_wind": 9, "fix_max_wind": 7, "fix_limit_s": 26, "flips": 3},
+    "deploy": {"start_s": 9, "peak": 9, "rise_s": 3, "hold_s": 7, "fall_s": 4, "wobble": 1.5, "wobble_s": 3,
+               "flip_wind": 8.5, "fix_max_wind": 6.5, "flips": 1},
+    "work": {"start_s": 3, "peak": 11, "rise_s": 4, "hold_s": 28, "fall_s": 6, "wobble": 5, "wobble_s": 4},
     "swing": {"peak": 24, "rise_s": 8, "hold_s": 10, "fall_s": 8, "wobble": 0, "wobble_s": 4}
   },
   "sleeve_s": 16,
@@ -67,7 +69,7 @@
   },
   "radio": {"reply_s": 1.5, "mishear_chance": 0.25,
             "mishear": {"巻け": "緩め", "緩め": "巻け", "止め": "巻け", "よし": "止め"}},
-  "minutes": {"safety": 15, "rig": 25, "radio": 1, "clamp_off": 15, "sleeve": 50, "mount": 20, "insert": 15,
+  "minutes": {"safety": 15, "pilot": 5, "deploy": 5, "fix": 2, "rope_cut": 30, "rig": 25, "radio": 1, "clamp_off": 15, "sleeve": 50, "mount": 20, "insert": 15,
               "fix_fail": 1, "rework_stop": 10, "unseated": 40},
   "time_scale": 0.5,
   "contract": {

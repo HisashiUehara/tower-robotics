@@ -24,6 +24,7 @@ PLANS = [
     {**BASE, "wind_call": "go"},
     {**BASE, "fix": "never"},
     {**BASE, "fix": "spam"},
+    {**BASE, "fix": "leave"},
     {**BASE, "ok_early": True},
 ]
 DRAWS = [[], [0.1, 0.9, 0.9, 0.0, 0.9, 0.9, 0.2, 0.9]]
