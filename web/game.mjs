@@ -528,7 +528,7 @@ class SiteGame {
     const {site, view, sfx} = this, name = `m_${p.id}`;
     const mg = {part: p, A: 5 + .5 * site.windSpeed, theta: 0, limit: SWING_LIMIT, done: SWING_DONE};
     this.show('swing', mg);
-    this.hints = [['Enter', '振れの端で介錯ロープを引く'], ['s', '作業中止']];
+    this.hints = [['Enter', '緑の範囲で介錯ロープを引く'], ['s', '作業中止']];
     const hook = this.hook.clone(), q = view.quat(name), h = this.hangHeight(p.id, q);
     const axis = v3(-(hook.y - view.crane0.y), hook.x - view.crane0.x).normalize();
     for (let t = 0, cool = 0; ;) {
@@ -541,7 +541,7 @@ class SiteGame {
       mg.theta = mg.A * Math.sin(2 * Math.PI * t / SWING_T);
       if (keys.includes('Enter')) {
         if (Math.abs(mg.theta) >= .65 * mg.A) { mg.A *= .42; this.toast('介錯OK', 'ok', .8); sfx.play('coin', .4); }
-        else { mg.A *= 1.25; this.toast('逆効果！ 振れの端で引こう', 'warn', 1.2); sfx.play('buzz', .35); }
+        else { mg.A *= 1.25; this.toast('逆効果！ 緑の範囲で引こう', 'warn', 1.2); sfx.play('buzz', .35); }
       }
       if (mg.A > SWING_LIMIT && !cool) {
         site.stats.swingHits++;
