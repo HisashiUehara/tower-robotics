@@ -38,7 +38,24 @@ function arm(d, z, sx, level) {
   const tip = [sx * (d.waist_width / 2 + d.arm_length), 0, z], postTop = [sx * hPost, 0, z + d.arm_post_height];
   const chord = d.radius.arm_chord, web = d.radius.arm_web;
   return [member([sx * h, h, z], tip, chord, 'arm', level), member([sx * h, -h, z], tip, chord, 'arm', level),
-    member([sx * h, 0, z], postTop, web, 'arm', level), member(postTop, tip, web, 'arm', level)];
+    member([sx * h, 0, z], postTop, web, 'arm', level), member(postTop, tip, web, 'arm', level),
+    ...armLattice(d, h, tip, postTop, level)];
+}
+
+// 腕金の組み: 格点ごとに吊り材から両方の主材への縦材と、主材の間の水平材。
+// 格間ごとに吊り材から先の格点への斜材（両側）と、下の面の斜材。格点は主材を等分する。
+function armLattice(d, h, tip, postTop, level) {
+  const n = d.arm_panels, r = d.radius.arm_web, sx = tip[0] > 0 ? 1 : -1, z = tip[2], L = Math.abs(tip[0]);
+  const chord = (i, side) => { const t = i / n; return [sx * (h + (L - h) * t), side * h * (1 - t), z]; };
+  const hanger = i => {
+    if (i === 0) return postTop;
+    const x = Math.abs(chord(i, 1)[0]), s = (x - Math.abs(postTop[0])) / (L - Math.abs(postTop[0]));
+    return [sx * x, 0, postTop[2] + (z - postTop[2]) * s];
+  };
+  const out = [];
+  for (let i = 1; i < n; i++) out.push(...[1, -1].map(sd => member(hanger(i), chord(i, sd), r, 'arm_web', level)), member(chord(i, 1), chord(i, -1), r, 'arm_web', level));
+  for (let i = 0; i < n - 1; i++) out.push(...[1, -1].map(sd => member(hanger(i), chord(i + 1, sd), r, 'arm_web', level)), member(chord(i, 1), chord(i + 1, -1), r, 'arm_web', level));
+  return out;
 }
 
 function topSection(d) {

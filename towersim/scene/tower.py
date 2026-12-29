@@ -43,7 +43,7 @@ class Member:
     p1: Vec
     p2: Vec
     radius: float
-    kind: str  # leg | horizontal | brace | arm | peak
+    kind: str  # leg | horizontal | brace | arm | arm_web | peak
     level: int  # erection level: 0 = first panel above the footing
 
 
@@ -59,6 +59,7 @@ class TowerDesign:
     arm_levels: tuple[float, ...]  # crossarm heights; one arm on each side per level
     arm_length: float  # from the waist face to the tip
     arm_post_height: float
+    arm_panels: int  # crossarm panels between the tower face and the tip (verticals = panels - 1)
     radius: dict[str, float]
     members: list[Member] = field(default_factory=list)
 
@@ -102,7 +103,35 @@ def _arm(d: TowerDesign, z: float, sx: float, level: int) -> list[Member]:
         Member((sx * h, -h, z), tip, chord, "arm", level),
         Member((sx * h, 0.0, z), post_top, web, "arm", level),
         Member(post_top, tip, web, "arm", level),
-    ]
+    ] + _arm_lattice(d, h, tip, post_top, level)
+
+
+def _arm_lattice(d: TowerDesign, h: float, tip: Vec, post_top: Vec, level: int) -> list[Member]:
+    """The crossarm's web: at each panel point a vertical from the hanger down to each chord and a
+    strut between the chords; in each panel a diagonal from the hanger out to each chord and one
+    across the bottom. Panel points split the chords evenly from the tower face to the tip."""
+    n, r = d.arm_panels, d.radius["arm_web"]
+    sx, z, x0 = (1.0 if tip[0] > 0 else -1.0), tip[2], h
+
+    def chord(i: int, side: float) -> Vec:
+        t = i / n
+        return (sx * (x0 + (abs(tip[0]) - x0) * t), side * h * (1 - t), z)
+
+    def hanger(i: int) -> Vec:
+        if i == 0:
+            return post_top
+        x = abs(chord(i, 1.0)[0])
+        s = (x - abs(post_top[0])) / (abs(tip[0]) - abs(post_top[0]))
+        return (sx * x, 0.0, post_top[2] + (z - post_top[2]) * s)
+
+    out: list[Member] = []
+    for i in range(1, n):
+        out += [Member(hanger(i), chord(i, side), r, "arm_web", level) for side in (1.0, -1.0)]
+        out.append(Member(chord(i, 1.0), chord(i, -1.0), r, "arm_web", level))
+    for i in range(n - 1):
+        out += [Member(hanger(i), chord(i + 1, side), r, "arm_web", level) for side in (1.0, -1.0)]
+        out.append(Member(chord(i, 1.0), chord(i + 1, -1.0), r, "arm_web", level))
+    return out
 
 
 def _top_section(d: TowerDesign) -> list[Member]:

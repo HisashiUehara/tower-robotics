@@ -13,3 +13,6 @@ MUJOCO_LOG.TXT
 .env.*
 !.env.example
 tools/glb/node_modules/
+
+# 参照用の図（commit しない）
+docs/refs/

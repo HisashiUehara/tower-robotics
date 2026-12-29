@@ -11,7 +11,8 @@
     "peak_height": 50.0,
     "arm_levels": [32.0, 38.0, 44.0],
     "arm_length": 6.0,
-    "arm_post_height": 1.5
+    "arm_post_height": 1.5,
+    "arm_panels": 4
   },
   "member_radius": {
     "leg": 0.11,

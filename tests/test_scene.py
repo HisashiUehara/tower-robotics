@@ -65,7 +65,20 @@ def test_tower_has_six_crossarms_three_per_side():
     tips = {(m.p2[0], m.p2[2]) for m in d.members if m.kind == "arm" and abs(m.p2[0]) > d.waist_width}
     assert len(tips) == 6
     assert sorted(z for x, z in tips if x > 0) == sorted(z for x, z in tips if x < 0) == list(d.arm_levels)
-    assert len(d.members) == 128
+    assert len(d.members) == 128 + 6 * 18  # each arm: 3 panel points x (2 verticals + strut), 3 panels x 3 diagonals
+
+
+def test_crossarm_web_joins_the_hanger_to_the_chords():
+    """Arm web members end on the arm's hanger or chords; the verticals stand straight up."""
+    d = build_design()
+    arms = [m for m in d.members if m.kind == "arm"]
+    web = [m for m in d.members if m.kind == "arm_web"]
+    assert len(web) == 6 * 18
+    for m in web:
+        for p in (m.p1, m.p2):
+            assert any(_on_segment(p, a.p1, a.p2) for a in arms), p
+    verticals = [m for m in web if abs(m.p1[0] - m.p2[0]) < 1e-9 and m.p1[2] != m.p2[2]]
+    assert len(verticals) == 6 * 6
 
 
 def test_crossarm_roots_sit_on_the_top_section_legs():
