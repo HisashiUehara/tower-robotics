@@ -1,0 +1,433 @@
+// 耐張碍子装置（片側、決定50）。単位はメートル。X = 線の方向（+X が径間へ）、Y = 上、Z = 横。
+// 原点 = 腕金の先の鉄塔取付金具。並び: 鉄塔取付金具 → ヨーク → 懸垂碍子 250mm 9個 × 2連 → ヨーク → 圧縮型耐張クランプ → 電線（x = 2.9）。
+// 出典は docs/REALITY_REVIEW.md（碍子 250mm・約146mm ピッチ、ヨークは三角の板、アークホーンは両端、ジャンパの端子は下向き）。2連の間隔 0.45m は仮決め。
+detail 16
+color 0.62 0.65 0.68
+// 鉄塔取付金具（腕金の先の金具とクレビス）
+cube {
+    size .16 .12 .12
+    position .08 0 0
+}
+cylinder {
+    size .03 .16 .03
+    position .14 0 0
+    orientation 0 0 0.5
+}
+// ヨーク（鉄塔側）: 三角の板。頂点が鉄塔側、底の両端に碍子連が付く
+cube {
+    size 0.359 .025 .07
+    position 0.300 0 0.113
+    orientation 0 -0.215 0
+}
+cube {
+    size 0.359 .025 .07
+    position 0.300 0 -0.113
+    orientation 0 0.215 0
+}
+cube {
+    size .08 .025 .52
+    position 0.440 0 0
+}
+cube {
+    size .1 .025 .12
+    position 0.200 0 0
+}
+// 碍子連（右）: 懸垂碍子 250mm × 9個
+cylinder {
+    color 0.55 0.57 0.6
+    size .04 1.404 .04
+    position 1.142 0 0.225
+    orientation 0.5 0 0
+}
+cylinder {
+    color 0.50 0.30 0.20
+    size .25 .035 .25
+    position 0.573 0 0.225
+    orientation 0.5 0 0
+}
+cylinder {
+    color 0.50 0.30 0.20
+    size .17 .05 .17
+    position 0.608 0 0.225
+    orientation 0.5 0 0
+}
+cylinder {
+    color 0.55 0.57 0.6
+    size .09 .04 .09
+    position 0.533 0 0.225
+    orientation 0.5 0 0
+}
+cylinder {
+    color 0.50 0.30 0.20
+    size .25 .035 .25
+    position 0.719 0 0.225
+    orientation 0.5 0 0
+}
+cylinder {
+    color 0.50 0.30 0.20
+    size .17 .05 .17
+    position 0.754 0 0.225
+    orientation 0.5 0 0
+}
+cylinder {
+    color 0.55 0.57 0.6
+    size .09 .04 .09
+    position 0.679 0 0.225
+    orientation 0.5 0 0
+}
+cylinder {
+    color 0.50 0.30 0.20
+    size .25 .035 .25
+    position 0.865 0 0.225
+    orientation 0.5 0 0
+}
+cylinder {
+    color 0.50 0.30 0.20
+    size .17 .05 .17
+    position 0.900 0 0.225
+    orientation 0.5 0 0
+}
+cylinder {
+    color 0.55 0.57 0.6
+    size .09 .04 .09
+    position 0.825 0 0.225
+    orientation 0.5 0 0
+}
+cylinder {
+    color 0.50 0.30 0.20
+    size .25 .035 .25
+    position 1.011 0 0.225
+    orientation 0.5 0 0
+}
+cylinder {
+    color 0.50 0.30 0.20
+    size .17 .05 .17
+    position 1.046 0 0.225
+    orientation 0.5 0 0
+}
+cylinder {
+    color 0.55 0.57 0.6
+    size .09 .04 .09
+    position 0.971 0 0.225
+    orientation 0.5 0 0
+}
+cylinder {
+    color 0.50 0.30 0.20
+    size .25 .035 .25
+    position 1.157 0 0.225
+    orientation 0.5 0 0
+}
+cylinder {
+    color 0.50 0.30 0.20
+    size .17 .05 .17
+    position 1.192 0 0.225
+    orientation 0.5 0 0
+}
+cylinder {
+    color 0.55 0.57 0.6
+    size .09 .04 .09
+    position 1.117 0 0.225
+    orientation 0.5 0 0
+}
+cylinder {
+    color 0.50 0.30 0.20
+    size .25 .035 .25
+    position 1.303 0 0.225
+    orientation 0.5 0 0
+}
+cylinder {
+    color 0.50 0.30 0.20
+    size .17 .05 .17
+    position 1.338 0 0.225
+    orientation 0.5 0 0
+}
+cylinder {
+    color 0.55 0.57 0.6
+    size .09 .04 .09
+    position 1.263 0 0.225
+    orientation 0.5 0 0
+}
+cylinder {
+    color 0.50 0.30 0.20
+    size .25 .035 .25
+    position 1.449 0 0.225
+    orientation 0.5 0 0
+}
+cylinder {
+    color 0.50 0.30 0.20
+    size .17 .05 .17
+    position 1.484 0 0.225
+    orientation 0.5 0 0
+}
+cylinder {
+    color 0.55 0.57 0.6
+    size .09 .04 .09
+    position 1.409 0 0.225
+    orientation 0.5 0 0
+}
+cylinder {
+    color 0.50 0.30 0.20
+    size .25 .035 .25
+    position 1.595 0 0.225
+    orientation 0.5 0 0
+}
+cylinder {
+    color 0.50 0.30 0.20
+    size .17 .05 .17
+    position 1.630 0 0.225
+    orientation 0.5 0 0
+}
+cylinder {
+    color 0.55 0.57 0.6
+    size .09 .04 .09
+    position 1.555 0 0.225
+    orientation 0.5 0 0
+}
+cylinder {
+    color 0.50 0.30 0.20
+    size .25 .035 .25
+    position 1.741 0 0.225
+    orientation 0.5 0 0
+}
+cylinder {
+    color 0.50 0.30 0.20
+    size .17 .05 .17
+    position 1.776 0 0.225
+    orientation 0.5 0 0
+}
+cylinder {
+    color 0.55 0.57 0.6
+    size .09 .04 .09
+    position 1.701 0 0.225
+    orientation 0.5 0 0
+}
+// 碍子連（左）: 懸垂碍子 250mm × 9個
+cylinder {
+    color 0.55 0.57 0.6
+    size .04 1.404 .04
+    position 1.142 0 -0.225
+    orientation 0.5 0 0
+}
+cylinder {
+    color 0.50 0.30 0.20
+    size .25 .035 .25
+    position 0.573 0 -0.225
+    orientation 0.5 0 0
+}
+cylinder {
+    color 0.50 0.30 0.20
+    size .17 .05 .17
+    position 0.608 0 -0.225
+    orientation 0.5 0 0
+}
+cylinder {
+    color 0.55 0.57 0.6
+    size .09 .04 .09
+    position 0.533 0 -0.225
+    orientation 0.5 0 0
+}
+cylinder {
+    color 0.50 0.30 0.20
+    size .25 .035 .25
+    position 0.719 0 -0.225
+    orientation 0.5 0 0
+}
+cylinder {
+    color 0.50 0.30 0.20
+    size .17 .05 .17
+    position 0.754 0 -0.225
+    orientation 0.5 0 0
+}
+cylinder {
+    color 0.55 0.57 0.6
+    size .09 .04 .09
+    position 0.679 0 -0.225
+    orientation 0.5 0 0
+}
+cylinder {
+    color 0.50 0.30 0.20
+    size .25 .035 .25
+    position 0.865 0 -0.225
+    orientation 0.5 0 0
+}
+cylinder {
+    color 0.50 0.30 0.20
+    size .17 .05 .17
+    position 0.900 0 -0.225
+    orientation 0.5 0 0
+}
+cylinder {
+    color 0.55 0.57 0.6
+    size .09 .04 .09
+    position 0.825 0 -0.225
+    orientation 0.5 0 0
+}
+cylinder {
+    color 0.50 0.30 0.20
+    size .25 .035 .25
+    position 1.011 0 -0.225
+    orientation 0.5 0 0
+}
+cylinder {
+    color 0.50 0.30 0.20
+    size .17 .05 .17
+    position 1.046 0 -0.225
+    orientation 0.5 0 0
+}
+cylinder {
+    color 0.55 0.57 0.6
+    size .09 .04 .09
+    position 0.971 0 -0.225
+    orientation 0.5 0 0
+}
+cylinder {
+    color 0.50 0.30 0.20
+    size .25 .035 .25
+    position 1.157 0 -0.225
+    orientation 0.5 0 0
+}
+cylinder {
+    color 0.50 0.30 0.20
+    size .17 .05 .17
+    position 1.192 0 -0.225
+    orientation 0.5 0 0
+}
+cylinder {
+    color 0.55 0.57 0.6
+    size .09 .04 .09
+    position 1.117 0 -0.225
+    orientation 0.5 0 0
+}
+cylinder {
+    color 0.50 0.30 0.20
+    size .25 .035 .25
+    position 1.303 0 -0.225
+    orientation 0.5 0 0
+}
+cylinder {
+    color 0.50 0.30 0.20
+    size .17 .05 .17
+    position 1.338 0 -0.225
+    orientation 0.5 0 0
+}
+cylinder {
+    color 0.55 0.57 0.6
+    size .09 .04 .09
+    position 1.263 0 -0.225
+    orientation 0.5 0 0
+}
+cylinder {
+    color 0.50 0.30 0.20
+    size .25 .035 .25
+    position 1.449 0 -0.225
+    orientation 0.5 0 0
+}
+cylinder {
+    color 0.50 0.30 0.20
+    size .17 .05 .17
+    position 1.484 0 -0.225
+    orientation 0.5 0 0
+}
+cylinder {
+    color 0.55 0.57 0.6
+    size .09 .04 .09
+    position 1.409 0 -0.225
+    orientation 0.5 0 0
+}
+cylinder {
+    color 0.50 0.30 0.20
+    size .25 .035 .25
+    position 1.595 0 -0.225
+    orientation 0.5 0 0
+}
+cylinder {
+    color 0.50 0.30 0.20
+    size .17 .05 .17
+    position 1.630 0 -0.225
+    orientation 0.5 0 0
+}
+cylinder {
+    color 0.55 0.57 0.6
+    size .09 .04 .09
+    position 1.555 0 -0.225
+    orientation 0.5 0 0
+}
+cylinder {
+    color 0.50 0.30 0.20
+    size .25 .035 .25
+    position 1.741 0 -0.225
+    orientation 0.5 0 0
+}
+cylinder {
+    color 0.50 0.30 0.20
+    size .17 .05 .17
+    position 1.776 0 -0.225
+    orientation 0.5 0 0
+}
+cylinder {
+    color 0.55 0.57 0.6
+    size .09 .04 .09
+    position 1.701 0 -0.225
+    orientation 0.5 0 0
+}
+// ヨーク（電線側）
+color 0.62 0.65 0.68
+cube {
+    size 0.375 .025 .07
+    position 2.024 0 0.113
+    orientation 0 0.205 0
+}
+cube {
+    size 0.375 .025 .07
+    position 2.024 0 -0.113
+    orientation 0 -0.205 0
+}
+cube {
+    size .08 .025 .52
+    position 1.874 0 0
+}
+cube {
+    size .1 .025 .12
+    position 2.134 0 0
+}
+// 圧縮型耐張クランプ: 鋼の引留め部（目玉）と、アルミのスリーブ。ジャンパの端子は下向き
+cube {
+    size .16 .07 .07
+    position 2.294 0 0
+}
+cylinder {
+    color 0.82 0.84 0.86
+    size .07 .55 .07
+    position 2.649 0 0
+    orientation 0.5 0 0
+}
+cube {
+    color 0.82 0.84 0.86
+    size .12 .16 .05
+    position 2.514 -.1 0
+}
+// クランプの先: 電線（x = 2.92 から径間へ）
+// アークホーン（両端）: 鉄塔側は角の形の棒、電線側は碍子連を囲む輪
+color 0.62 0.65 0.68
+cylinder {
+    size .05 .4 .05
+    position .40 .2 .38
+}
+cylinder {
+    size .05 .5 .05
+    position .63 .4 .38
+    orientation 0.5 0 0
+}
+cylinder {
+    size .05 .4 .05
+    position .40 .2 -.38
+}
+cylinder {
+    size .05 .5 .05
+    position .63 .4 -.38
+    orientation 0.5 0 0
+}
+torus {
+    size .06 .95 .95
+    position 1.764 0 0
+}

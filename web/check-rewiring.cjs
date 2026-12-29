@@ -52,7 +52,11 @@ async function play({plan, touch, until, frames}) {
   const deciding = () => !$('#decide').hidden;
   for (let i = 0, cool = 0, seen = ''; i < frames; i++) {
     const mode = stage.dataset.mode, head = text('#panel h2');
-    if (mode !== seen) { seen = mode; cool = 3; if (log.modes.at(-1) !== mode) log.modes.push(mode); }
+    if (mode !== seen) {
+      seen = mode; cool = 3;
+      if (log.modes.at(-1) !== mode) log.modes.push(mode);
+      if (log.holding) { hold(false); log.holding = false; }
+    }
     if (mode === until) return true;
     if (cool > 0) { cool--; await pulse(1); continue; }
     if (mode === 'title') { press(plan.place === 'town' ? '1' : '2'); cool = 3; }
@@ -60,7 +64,12 @@ async function play({plan, touch, until, frames}) {
     else if (mode === 'choose' && /防護/.test(head)) { press(plan.protect ? '1' : '2'); cool = 3; }
     else if (mode === 'choose' && /監視員/.test(head)) { press(plan.monitor ? '1' : '2'); cool = 3; }
     else if (mode === 'show') { if (plan.skip) { press('Enter'); cool = 3; } }
-    else if (mode === 'release') {
+    else if (mode === 'deploy') { // 吊金車の展開: 「進める」を押し続け、反転したら風の合間に戻す（決定46・47）
+      const flipped = !$('.fix').hidden, ready = $('.fix .choice')?.classList.contains('ready');
+      const want = !flipped || plan.fix === 'never';
+      if (want !== Boolean(log.holding)) { hold(want); log.holding = want; if (want) log.held++; }
+      if (flipped && plan.fix !== 'never' && (plan.fix === 'spam' || ready)) { press('f'); log.fixes++; cool = 2; }
+    } else if (mode === 'release') {
       const tone = $('.meter')?.dataset.tone, n = next();
       if (/「巻く」を押して/.test(n)) {
         const want = plan.wind === 'hold' ? true : tone === 'ok';
@@ -69,7 +78,6 @@ async function play({plan, touch, until, frames}) {
       if (/無線で|もう一度/.test(n) && radioOn()) { press('r'); cool = 2; }
     } else if (mode === 'sleeve') {
       if (deciding()) { press(plan.windCall === 'go' ? '2' : '1'); log.windCall = plan.windCall ?? 'stop'; cool = 2; }
-      else if (!$('.fix').hidden && (plan.fix === 'spam' || $('.fix .choice').classList.contains('ready'))) { press('f'); log.fixes++; cool = 2; }
     } else if (mode === 'mount') {
       const n = next();
       if (deciding()) { if (plan.counter !== 'late') press({rope: '1', wind_up: '2', stop: '3', none: '4'}[plan.counter]); cool = 2; }
@@ -131,14 +139,25 @@ async function smoke(browser) {
   }
   await page.goto(`${origin}/rewiring.html?see=safety`);
   const seen = [];
-  for (let i = 0; i < 3; i++) {
-    await page.waitForFunction(() => window.rewiring?.mode === 'show', null, {timeout: 60000});
-    seen.push(await page.evaluate(() => `${window.rewiring.phase}:${Object.keys(window.rewiring.rc.crew.members).join('')}`));
-    await page.keyboard.press('Enter');
-    await page.waitForFunction(() => window.rewiring.mode === 'seemenu', null, {timeout: 60000});
+  const members = () => page.evaluate(() => `${window.rewiring.phase}:${Object.keys(window.rewiring.rc.crew.members).join('')}`);
+  for (const id of ['safety', 'pilot', 'deploy', 'rig']) {
+    await page.waitForFunction(want => window.rewiring?.mode === want, id === 'deploy' ? 'deploy' : 'show', {timeout: 60000});
+    seen.push(await members());
+    if (id === 'deploy') { // 展開は「進める」を押し続ける。反転したら風の合間に戻す
+      await page.keyboard.down('ArrowUp');
+      await page.waitForFunction(() => {
+        const r = window.rewiring, j = r.job;
+        if (j.flipped && j.wind() <= j.stage.gusts.deploy.fix_max_wind) dispatchEvent(new KeyboardEvent('keydown', {key: 'f'}));
+        return r.mode === 'seemenu';
+      }, null, {timeout: 120000, polling: 100});
+      await page.keyboard.up('ArrowUp');
+    } else {
+      await page.keyboard.press('Enter');
+      await page.waitForFunction(() => window.rewiring.mode === 'seemenu', null, {timeout: 60000});
+    }
     await page.keyboard.press('n');
   }
-  assert.deepEqual(seen, ['safety:ABCED', 'rig:ABCED', 'deploy:ABCED'], '見学: 工程ごとに5人が出る');
+  assert.deepEqual(seen, ['safety:ABCED', 'pilot:ABCED', 'deploy:ABCED', 'rig:ABCED'], '見学: 工程ごとに5人が出る');
   await page.waitForFunction(() => window.rewiring?.mode === 'release', null, {timeout: 60000});
   assert.deepEqual(errors, [], '一覧・見学: エラー');
   await page.close();
@@ -164,7 +183,8 @@ const rough = {place: 'town', method: 'hanging', monitor: false, counter: 'late'
     const a = await run(browser, 'careful', careful);
     done(a);
     assert.ok('SA'.includes(a.rank), `丁寧に遊べば A 以上（${a.rank}）`);
-    assert.ok(a.log.fixes >= 3, `反転した吊金車を風の合間に戻した（${a.log.fixes}回）`);
+    assert.ok(a.log.fixes >= 1, `展開中に反転した吊金車を風の合間に戻した（${a.log.fixes}回）`);
+    assert.ok(a.log.modes.includes('deploy'), '吊金車の展開を自分で進めた');
     assert.match(a.text, /強風のため作業を止めた/);
     console.log(`careful（住宅地・吊金工法・監視員・振れ止めロープ、見せる工程を最後まで見る）: ランク ${a.rank}、戻した ${a.log.fixes}回`);
     }

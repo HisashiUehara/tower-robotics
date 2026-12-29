@@ -13,12 +13,22 @@ import sheaveDouble from '../assets/models/tools/sheave_double.glb?url';
 import sheaveDoubleWheel from '../assets/models/tools/sheave_double_wheel.glb?url';
 import sheaveSingle from '../assets/models/tools/sheave_single.glb?url';
 import sheaveSingleWheel from '../assets/models/tools/sheave_single_wheel.glb?url';
+import tensionSet from '../assets/models/tools/tension_set.glb?url';
+import ladder from '../assets/models/tools/ladder.glb?url';
+import rideCart from '../assets/models/tools/ride_cart.glb?url';
+import selfPropelled from '../assets/models/tools/self_propelled.glb?url';
+import specialClamp from '../assets/models/tools/special_clamp.glb?url';
 
-const FILES = {clampBody, clampGrip, detector, hangerFrame, hangerWheels, lever, sheaveDouble, sheaveDoubleWheel, sheaveSingle, sheaveSingleWheel};
+const FILES = {clampBody, clampGrip, detector, hangerFrame, hangerWheels, lever, sheaveDouble, sheaveDoubleWheel, sheaveSingle, sheaveSingleWheel,
+  tensionSet, ladder, rideCart, selfPropelled, specialClamp};
 
 /** 道具の名前（ラベル用）。 */
+/** 耐張碍子装置の長さ（取付金具から電線まで、m）と、電線梯子の長さ。 */
+export const TENSION_LEN = 2.92, LADDER_HOOK = [4.97, -.29];
+
 export const TOOL_NAMES = {hanger: '吊金車（二輪）', sheave1: '一輪金車', sheave2: '二輪金車', clamp: '引留クランプ', lever: '3tレバー',
-  detector: '検電器', earth: '接地線'};
+  detector: '検電器', earth: '接地線', tension: '耐張碍子装置', jumper: 'ジャンパ線', ladder: '電線梯子', ride: '宙乗り機', selfprop: '自走機',
+  special: '専用クランプ', flipped: '反転した吊金車'};
 
 /** GLB の場面を、z が上のゲームの向きにした Group にする。材質は1つずつ複製する（光らせる・塗るため）。 */
 export function upright(scene) {
@@ -45,6 +55,14 @@ export async function loadTools() {
     /** 引留クランプ。原点 = 電線の中心、+x が鉄塔側。つかむ所はオレンジ。 */
     clamp: () => group('clampBody', 'clampGrip'),
     lever: () => group('lever'),
+    /** 耐張碍子装置（片側）。原点 = 腕金の先の取付金具、+x が径間。電線は x = TENSION_LEN から。 */
+    tension: () => group('tensionSet'),
+    /** 電線梯子。原点 = 根元、+x が先。先のフックの中心（電線）は x = 4.97、z = -0.29。 */
+    ladder: () => group('ladder'),
+    /** 宙乗り機・自走機・専用クランプ。原点 = 電線の中心、x = 線の方向。 */
+    ride: () => group('rideCart'),
+    selfprop: () => group('selfPropelled'),
+    special: () => group('specialClamp'),
     /** 検電器。原点 = 持ち手の下端、+z が棒の向き。先の光る球は userData.tip。 */
     detector: () => {
       const g = group('detector');

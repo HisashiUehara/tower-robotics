@@ -9,6 +9,9 @@ import workerUrl from '../assets/models/crew/worker.glb?url';
 
 const ACTION_URLS = import.meta.glob('../assets/models/crew/actions/*.glb', {query: '?url', import: 'default', eager: true});
 
+/** 宙乗り: 宙乗り機の座板（電線の 0.78m 下）に座る。座る動きの腰は人形の原点から 0.72m なので、電線は原点の 1.48m 上。 */
+const SEAT = 1.48;
+
 /** 動きの一覧。loop = 繰り返す、drop = 体を下げる高さ（足首を上げて作った動き）、seat = 電線が通る高さ（宙乗り）。 */
 export const ACTIONS = {
   idle: {name: '立って待つ', loop: true},
@@ -18,13 +21,13 @@ export const ACTIONS = {
   detect: {name: '検電器を当てる', loop: false},
   earth: {name: '接地線を付ける', loop: true},
   lever: {name: 'レバーを巻く', loop: true},
-  ridelever: {name: '電線の上でレバーを巻く', loop: true, seat: .72},
+  ridelever: {name: '電線の上でレバーを巻く', loop: true, seat: SEAT},
   unclamp: {name: 'クランプを外す', loop: false},
   radio: {name: '無線で話す', loop: true},
   crouch: {name: 'しゃがんで待つ', loop: true, drop: .45},
-  ride: {name: '電線に乗る', loop: true, seat: .72},
-  work: {name: '電線の上で作業', loop: true, seat: .72},
-  lift: {name: '吊金車を起こす', loop: false, seat: .72},
+  ride: {name: '電線に乗る', loop: true, seat: SEAT},
+  work: {name: '電線の上で作業', loop: true, seat: SEAT},
+  lift: {name: '吊金車を起こす', loop: false, seat: SEAT},
   pull: {name: 'ロープを引く', loop: true},
   flag: {name: '旗を上げる', loop: true},
   ok: {name: '手で丸', loop: false}

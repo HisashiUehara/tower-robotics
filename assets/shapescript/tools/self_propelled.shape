@@ -1,0 +1,59 @@
+// 自走機（パイロットロープを張る、決定46）。単位はメートル。X = 線の方向（+X へ走る）、Y = 上、Z = 横。
+// 原点 = 電線の中心。後ろの金具にパイロットロープをつなぐ。形と寸法は仮決め。
+detail 12
+color 0.98 0.78 0.12
+// 本体（電線の上）
+cube {
+    size .55 .22 .2
+    position 0 .2 0
+}
+cube {
+    color 0.2 0.22 0.25
+    size .3 .08 .16
+    position 0 .34 0
+}
+// 駆動輪2つ（電線をはさんで走る）と押さえ輪
+cylinder {
+    color 0.2 0.22 0.25
+    size .14 .06 .14
+    position 0.18 .06 0
+    orientation 0 0 0.5
+}
+cylinder {
+    color 0.2 0.22 0.25
+    size .08 .05 .08
+    position 0.18 -.07 0
+    orientation 0 0 0.5
+}
+cylinder {
+    color 0.2 0.22 0.25
+    size .14 .06 .14
+    position -0.18 .06 0
+    orientation 0 0 0.5
+}
+cylinder {
+    color 0.2 0.22 0.25
+    size .08 .05 .08
+    position -0.18 -.07 0
+    orientation 0 0 0.5
+}
+cube {
+    size .5 .2 .015
+    position 0 .0 0.07
+}
+cube {
+    size .5 .2 .015
+    position 0 .0 -0.07
+}
+// パイロットロープ（ケプラー）を引く金具
+torus {
+    color 0.62 0.65 0.68
+    size .02 .07 .07
+    position -.32 .1 0
+}
+// アンテナ（遠くから操作）
+cylinder {
+    color 0.2 0.22 0.25
+    size .015 .25 .015
+    position .2 .43 0
+}

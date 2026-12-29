@@ -1,0 +1,86 @@
+// 宙乗り機（決定46・Q15）。単位はメートル。X = 線の方向、Y = 上、Z = 横。
+// 原点 = 電線の中心。上の滑車2つが電線に乗り、下に座板・背当て・足掛け。前後の金具に綱をつなぎ、地上と塔上から引いて動かす。
+// 参考: NTT 宙乗器の資料（滑車・座板・背当て、地上から綱で引く）、k-tls（宙乗機）。寸法は仮決め。
+detail 12
+color 0.62 0.65 0.68
+// 電線に乗る滑車2つ（溝つき）。電線の中心は原点
+cylinder {
+    color 0.2 0.22 0.25
+    size .2 .05 .2
+    position 0.22 .1 0
+    orientation 0 0 0.5
+}
+cylinder {
+    size .08 .09 .08
+    position 0.22 .1 0
+    orientation 0 0 0.5
+}
+cylinder {
+    color 0.2 0.22 0.25
+    size .2 .05 .2
+    position -0.22 .1 0
+    orientation 0 0 0.5
+}
+cylinder {
+    size .08 .09 .08
+    position -0.22 .1 0
+    orientation 0 0 0.5
+}
+// 滑車の枠と、下へ降りる吊り棒
+cube {
+    size .6 .16 .015
+    position 0 .1 0.06
+}
+cube {
+    size .6 .16 .015
+    position 0 .1 -0.06
+}
+cube {
+    size .6 .04 .14
+    position 0 .2 0
+}
+cube {
+    size .04 .8 .04
+    position 0.2 -.35 .07
+}
+cube {
+    size .04 .8 .04
+    position -0.2 -.35 .07
+}
+// 座板と背当て（腰ベルト）、足掛け
+cube {
+    color 0.35 0.3 0.25
+    size .45 .04 .36
+    position 0 -.78 .1
+}
+cube {
+    color 1 0.55 0.16
+    size .04 .4 .36
+    position -.24 -.58 .1
+}
+cube {
+    color 1 0.55 0.16
+    size .04 .04 .4
+    position -.24 -.42 .1
+}
+cube {
+    size .35 .03 .3
+    position .25 -1.15 .1
+}
+cube {
+    size .03 .4 .03
+    position 0.38 -.96 .22
+}
+cube {
+    size .03 .4 .03
+    position 0.12 -.96 .22
+}
+// 曳く綱をつなぐ金具（前と後ろ）
+torus {
+    size .02 .08 .08
+    position .36 .2 0
+}
+torus {
+    size .02 .08 .08
+    position -.36 .2 0
+}

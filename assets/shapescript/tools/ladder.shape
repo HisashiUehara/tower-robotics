@@ -1,0 +1,97 @@
+// 電線梯子（架線梯子、決定48）。単位はメートル。X = 梯子の向き（+X が電線の先へ）、Y = 上、Z = 横。
+// 原点 = 根元（腕金主材に載る所）。先端 x = 4.97 の連結棒からフックが下がり、電線（中心 y = -0.29）に上から掛かる。
+// 参考: JP2008182795A（根元を腕金主材に、先を連結棒のフックで電線へ）、藤井電工 送電用吊梯子（幅 495mm・ピッチ 450mm）。長さ 5m は 154kV の仮決め。
+detail 12
+color 0.84 0.86 0.88
+// 側板（アルミ）2本: 長さ 5.0m、幅 0.5m
+cube {
+    size 5.0 .07 .03
+    position 2.5 0 0.25
+}
+cube {
+    size 5.0 .07 .03
+    position 2.5 0 -0.25
+}
+// 踏みざん: 0.45m ごと
+cylinder {
+    size .035 .5 .035
+    position 0.30 0 0
+    orientation 0 0 0.5
+}
+cylinder {
+    size .035 .5 .035
+    position 0.75 0 0
+    orientation 0 0 0.5
+}
+cylinder {
+    size .035 .5 .035
+    position 1.20 0 0
+    orientation 0 0 0.5
+}
+cylinder {
+    size .035 .5 .035
+    position 1.65 0 0
+    orientation 0 0 0.5
+}
+cylinder {
+    size .035 .5 .035
+    position 2.10 0 0
+    orientation 0 0 0.5
+}
+cylinder {
+    size .035 .5 .035
+    position 2.55 0 0
+    orientation 0 0 0.5
+}
+cylinder {
+    size .035 .5 .035
+    position 3.00 0 0
+    orientation 0 0 0.5
+}
+cylinder {
+    size .035 .5 .035
+    position 3.45 0 0
+    orientation 0 0 0.5
+}
+cylinder {
+    size .035 .5 .035
+    position 3.90 0 0
+    orientation 0 0 0.5
+}
+cylinder {
+    size .035 .5 .035
+    position 4.35 0 0
+    orientation 0 0 0.5
+}
+cylinder {
+    size .035 .5 .035
+    position 4.80 0 0
+    orientation 0 0 0.5
+}
+// 根元の受け: 腕金主材に載せる所（ロープはゲームの側で線として描く）
+cube {
+    color 0.62 0.65 0.68
+    size .12 .1 .56
+    position .06 -.04 0
+}
+// 先端: 連結棒と、電線に上から掛けるフック（輪の中を電線が通るので外れない）
+cube {
+    color 0.62 0.65 0.68
+    size .06 .06 .6
+    position 4.97 0 0
+}
+cylinder {
+    color 0.62 0.65 0.68
+    size .04 .22 .04
+    position 4.97 -.12 0
+}
+torus {
+    color 0.62 0.65 0.68
+    size .03 .16 .16
+    position 4.97 -.29 0
+}
+cube {
+    color 0.62 0.65 0.68
+    size .03 .08 .03
+    position 4.97 -.2 .07
+}

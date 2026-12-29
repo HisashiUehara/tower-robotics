@@ -1,6 +1,7 @@
 // 延線の現場の3D表示（three.js、z が上）。地形・地物・鉄塔4基・線・機械・人・ドローンを描く。
 // 見た目だけ。結果は stringing-model.mjs のルールで決まる。
 import * as T from 'three';
+import {angleTowerMesh, midPanelMembers} from './tower3d.mjs';
 import {pointInPoly} from './stringing-model.mjs';
 
 const Y = new T.Vector3(0, 1, 0);
@@ -110,15 +111,14 @@ export class StringingView {
   }
 
   #towers() {
-    const members = this.site.design.members, n = members.length * this.site.towers.length;
-    const mesh = new T.InstancedMesh(new T.CylinderGeometry(1, 1, 1, 6), new T.MeshLambertMaterial({color: 0x9aa3ad}), n);
-    const m = new T.Matrix4();
-    let i = 0;
-    for (const t of this.site.towers) {
-      const z0 = this.ground(t.x, t.y), at = p => [t.x - p[1], t.y + p[0], z0 + p[2]]; // 90°回して腕金を線に直角へ
-      for (const mm of members) mesh.setMatrixAt(i++, rodMatrix(at(mm.p1), at(mm.p2), Math.max(mm.radius * 1.8, .16), m)); // 遠くからも見えるよう太めに
-    }
-    this.scene.add(mesh);
+    // 山形鋼の鉄塔（決定51）: 設計の部材に、見た目だけの中マス材を足す。腕金は線に直角へ90°回して置く
+    const members = [...this.site.design.members, ...midPanelMembers(this.site.design.members)];
+    const towers = this.site.towers.map(t => {
+      const z0 = this.ground(t.x, t.y);
+      return {at: p => [t.x - p[1], t.y + p[0], z0 + p[2]], axis: [t.x, t.y]};
+    });
+    this.towerMesh = angleTowerMesh(towers, members);
+    this.scene.add(this.towerMesh);
     const wheel = new T.TorusGeometry(.7, .18, 6, 14).rotateY(Math.PI / 2);
     this.sheaves = this.site.towers.map((_, k) => {
       const s = new T.Mesh(wheel, new T.MeshLambertMaterial({color: 0xffce54, emissive: 0x000000}));
