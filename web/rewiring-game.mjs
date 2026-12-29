@@ -280,7 +280,7 @@ class RewiringGame {
       h('div.choices', choice('r', 'もう一度', ''), choice('n', '次の工程', ''), choice('q', '見学をやめてタイトルへ', '')),
       h('div.choices.small', ...SEE_STEPS.map((sid, i) => choice(String(i + 1), step(sid).title, ''))));
     this.hints([['r', 'もう一度'], ['n', '次の工程'], ['q', 'タイトルへ']]);
-    return this.key(['r', 'n', 'q', '1', '2', '3', '4', '5', '6']);
+    return this.key(['r', 'n', 'q', ...SEE_STEPS.map((_, i) => String(i + 1))]);
   }
 
   /** 見学: その工程の手前まで、ルールどおりに進めておく（作業員も持ち場へ）。 */
