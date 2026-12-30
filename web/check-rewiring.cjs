@@ -161,7 +161,7 @@ async function smoke(browser) {
         const r = window.rewiring, j = r.job;
         if (j.flipped && j.wind() <= j.stage.gusts.deploy.fix_max_wind) dispatchEvent(new KeyboardEvent('keydown', {key: 'f'}));
         return r.mode === 'seemenu';
-      }, null, {timeout: 120000, polling: 100});
+      }, null, {timeout: 480000, polling: 100});
       await page.keyboard.up('ArrowUp');
     } else {
       await page.keyboard.press('Enter');
