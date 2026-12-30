@@ -1,9 +1,8 @@
 .venv/
 __pycache__/
 *.pyc
-outputs/*
-!outputs/demo/
-outputs/demo/*.mp4
+# 出力とスクリーンショット（commit しない）
+outputs/
 .pytest_cache/
 assets/generated/
 MUJOCO_LOG.TXT
@@ -13,3 +12,6 @@ MUJOCO_LOG.TXT
 .env.*
 !.env.example
 tools/glb/node_modules/
+
+# 参照用の図（commit しない）
+docs/refs/

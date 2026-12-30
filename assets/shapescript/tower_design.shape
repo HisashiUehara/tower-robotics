@@ -166,6 +166,46 @@ hull {
 }
 hull {
     sphere {
+        position 0.0 5.0 -3.55
+        size 0.096
+    }
+    sphere {
+        position -3.55 5.0 -0.0
+        size 0.096
+    }
+}
+hull {
+    sphere {
+        position -3.55 5.0 -0.0
+        size 0.096
+    }
+    sphere {
+        position 0.0 5.0 3.55
+        size 0.096
+    }
+}
+hull {
+    sphere {
+        position 0.0 5.0 3.55
+        size 0.096
+    }
+    sphere {
+        position 3.55 5.0 -0.0
+        size 0.096
+    }
+}
+hull {
+    sphere {
+        position 3.55 5.0 -0.0
+        size 0.096
+    }
+    sphere {
+        position 0.0 5.0 -3.55
+        size 0.096
+    }
+}
+hull {
+    sphere {
         position 3.55 5.0 -3.55
         size 0.22
     }
@@ -326,6 +366,46 @@ hull {
 }
 hull {
     sphere {
+        position 0.0 10.0 -3.1
+        size 0.096
+    }
+    sphere {
+        position -3.1 10.0 -0.0
+        size 0.096
+    }
+}
+hull {
+    sphere {
+        position -3.1 10.0 -0.0
+        size 0.096
+    }
+    sphere {
+        position 0.0 10.0 3.1
+        size 0.096
+    }
+}
+hull {
+    sphere {
+        position 0.0 10.0 3.1
+        size 0.096
+    }
+    sphere {
+        position 3.1 10.0 -0.0
+        size 0.096
+    }
+}
+hull {
+    sphere {
+        position 3.1 10.0 -0.0
+        size 0.096
+    }
+    sphere {
+        position 0.0 10.0 -3.1
+        size 0.096
+    }
+}
+hull {
+    sphere {
         position 3.1 10.0 -3.1
         size 0.22
     }
@@ -486,6 +566,46 @@ hull {
 }
 hull {
     sphere {
+        position 0.0 15.0 -2.65
+        size 0.096
+    }
+    sphere {
+        position -2.65 15.0 -0.0
+        size 0.096
+    }
+}
+hull {
+    sphere {
+        position -2.65 15.0 -0.0
+        size 0.096
+    }
+    sphere {
+        position 0.0 15.0 2.65
+        size 0.096
+    }
+}
+hull {
+    sphere {
+        position 0.0 15.0 2.65
+        size 0.096
+    }
+    sphere {
+        position 2.65 15.0 -0.0
+        size 0.096
+    }
+}
+hull {
+    sphere {
+        position 2.65 15.0 -0.0
+        size 0.096
+    }
+    sphere {
+        position 0.0 15.0 -2.65
+        size 0.096
+    }
+}
+hull {
+    sphere {
         position 2.65 15.0 -2.65
         size 0.22
     }
@@ -646,6 +766,46 @@ hull {
 }
 hull {
     sphere {
+        position 0.0 20.0 -2.2
+        size 0.096
+    }
+    sphere {
+        position -2.2 20.0 -0.0
+        size 0.096
+    }
+}
+hull {
+    sphere {
+        position -2.2 20.0 -0.0
+        size 0.096
+    }
+    sphere {
+        position 0.0 20.0 2.2
+        size 0.096
+    }
+}
+hull {
+    sphere {
+        position 0.0 20.0 2.2
+        size 0.096
+    }
+    sphere {
+        position 2.2 20.0 -0.0
+        size 0.096
+    }
+}
+hull {
+    sphere {
+        position 2.2 20.0 -0.0
+        size 0.096
+    }
+    sphere {
+        position 0.0 20.0 -2.2
+        size 0.096
+    }
+}
+hull {
+    sphere {
         position 2.2 20.0 -2.2
         size 0.22
     }
@@ -806,6 +966,46 @@ hull {
 }
 hull {
     sphere {
+        position 0.0 25.0 -1.75
+        size 0.096
+    }
+    sphere {
+        position -1.75 25.0 -0.0
+        size 0.096
+    }
+}
+hull {
+    sphere {
+        position -1.75 25.0 -0.0
+        size 0.096
+    }
+    sphere {
+        position 0.0 25.0 1.75
+        size 0.096
+    }
+}
+hull {
+    sphere {
+        position 0.0 25.0 1.75
+        size 0.096
+    }
+    sphere {
+        position 1.75 25.0 -0.0
+        size 0.096
+    }
+}
+hull {
+    sphere {
+        position 1.75 25.0 -0.0
+        size 0.096
+    }
+    sphere {
+        position 0.0 25.0 -1.75
+        size 0.096
+    }
+}
+hull {
+    sphere {
         position 1.75 25.0 -1.75
         size 0.22
     }
@@ -966,7 +1166,647 @@ hull {
 }
 hull {
     sphere {
+        position 0.0 30.0 -1.3
+        size 0.096
+    }
+    sphere {
+        position -1.3 30.0 -0.0
+        size 0.096
+    }
+}
+hull {
+    sphere {
+        position -1.3 30.0 -0.0
+        size 0.096
+    }
+    sphere {
+        position 0.0 30.0 1.3
+        size 0.096
+    }
+}
+hull {
+    sphere {
+        position 0.0 30.0 1.3
+        size 0.096
+    }
+    sphere {
+        position 1.3 30.0 -0.0
+        size 0.096
+    }
+}
+hull {
+    sphere {
+        position 1.3 30.0 -0.0
+        size 0.096
+    }
+    sphere {
+        position 0.0 30.0 -1.3
+        size 0.096
+    }
+}
+hull {
+    sphere {
         position 1.3 30.0 -1.3
+        size 0.18
+    }
+    sphere {
+        position 1.268 32.0 -1.268
+        size 0.18
+    }
+}
+hull {
+    sphere {
+        position 1.268 32.0 -1.268
+        size 0.12
+    }
+    sphere {
+        position -1.268 32.0 -1.268
+        size 0.12
+    }
+}
+hull {
+    sphere {
+        position 1.3 30.0 -1.3
+        size 0.09
+    }
+    sphere {
+        position -1.268 32.0 -1.268
+        size 0.09
+    }
+}
+hull {
+    sphere {
+        position -1.3 30.0 -1.3
+        size 0.09
+    }
+    sphere {
+        position 1.268 32.0 -1.268
+        size 0.09
+    }
+}
+hull {
+    sphere {
+        position -1.3 30.0 -1.3
+        size 0.18
+    }
+    sphere {
+        position -1.268 32.0 -1.268
+        size 0.18
+    }
+}
+hull {
+    sphere {
+        position -1.268 32.0 -1.268
+        size 0.12
+    }
+    sphere {
+        position -1.268 32.0 1.268
+        size 0.12
+    }
+}
+hull {
+    sphere {
+        position -1.3 30.0 -1.3
+        size 0.09
+    }
+    sphere {
+        position -1.268 32.0 1.268
+        size 0.09
+    }
+}
+hull {
+    sphere {
+        position -1.3 30.0 1.3
+        size 0.09
+    }
+    sphere {
+        position -1.268 32.0 -1.268
+        size 0.09
+    }
+}
+hull {
+    sphere {
+        position -1.3 30.0 1.3
+        size 0.18
+    }
+    sphere {
+        position -1.268 32.0 1.268
+        size 0.18
+    }
+}
+hull {
+    sphere {
+        position -1.268 32.0 1.268
+        size 0.12
+    }
+    sphere {
+        position 1.268 32.0 1.268
+        size 0.12
+    }
+}
+hull {
+    sphere {
+        position -1.3 30.0 1.3
+        size 0.09
+    }
+    sphere {
+        position 1.268 32.0 1.268
+        size 0.09
+    }
+}
+hull {
+    sphere {
+        position 1.3 30.0 1.3
+        size 0.09
+    }
+    sphere {
+        position -1.268 32.0 1.268
+        size 0.09
+    }
+}
+hull {
+    sphere {
+        position 1.3 30.0 1.3
+        size 0.18
+    }
+    sphere {
+        position 1.268 32.0 1.268
+        size 0.18
+    }
+}
+hull {
+    sphere {
+        position 1.268 32.0 1.268
+        size 0.12
+    }
+    sphere {
+        position 1.268 32.0 -1.268
+        size 0.12
+    }
+}
+hull {
+    sphere {
+        position 1.3 30.0 1.3
+        size 0.09
+    }
+    sphere {
+        position 1.268 32.0 -1.268
+        size 0.09
+    }
+}
+hull {
+    sphere {
+        position 1.3 30.0 -1.3
+        size 0.09
+    }
+    sphere {
+        position 1.268 32.0 1.268
+        size 0.09
+    }
+}
+hull {
+    sphere {
+        position 0.0 32.0 -1.268
+        size 0.096
+    }
+    sphere {
+        position -1.268 32.0 -0.0
+        size 0.096
+    }
+}
+hull {
+    sphere {
+        position -1.268 32.0 -0.0
+        size 0.096
+    }
+    sphere {
+        position 0.0 32.0 1.268
+        size 0.096
+    }
+}
+hull {
+    sphere {
+        position 0.0 32.0 1.268
+        size 0.096
+    }
+    sphere {
+        position 1.268 32.0 -0.0
+        size 0.096
+    }
+}
+hull {
+    sphere {
+        position 1.268 32.0 -0.0
+        size 0.096
+    }
+    sphere {
+        position 0.0 32.0 -1.268
+        size 0.096
+    }
+}
+hull {
+    sphere {
+        position 1.268 32.0 -1.268
+        size 0.18
+    }
+    sphere {
+        position 1.17 38.0 -1.17
+        size 0.18
+    }
+}
+hull {
+    sphere {
+        position 1.17 38.0 -1.17
+        size 0.12
+    }
+    sphere {
+        position -1.17 38.0 -1.17
+        size 0.12
+    }
+}
+hull {
+    sphere {
+        position 1.268 32.0 -1.268
+        size 0.09
+    }
+    sphere {
+        position -1.17 38.0 -1.17
+        size 0.09
+    }
+}
+hull {
+    sphere {
+        position -1.268 32.0 -1.268
+        size 0.09
+    }
+    sphere {
+        position 1.17 38.0 -1.17
+        size 0.09
+    }
+}
+hull {
+    sphere {
+        position -1.268 32.0 -1.268
+        size 0.18
+    }
+    sphere {
+        position -1.17 38.0 -1.17
+        size 0.18
+    }
+}
+hull {
+    sphere {
+        position -1.17 38.0 -1.17
+        size 0.12
+    }
+    sphere {
+        position -1.17 38.0 1.17
+        size 0.12
+    }
+}
+hull {
+    sphere {
+        position -1.268 32.0 -1.268
+        size 0.09
+    }
+    sphere {
+        position -1.17 38.0 1.17
+        size 0.09
+    }
+}
+hull {
+    sphere {
+        position -1.268 32.0 1.268
+        size 0.09
+    }
+    sphere {
+        position -1.17 38.0 -1.17
+        size 0.09
+    }
+}
+hull {
+    sphere {
+        position -1.268 32.0 1.268
+        size 0.18
+    }
+    sphere {
+        position -1.17 38.0 1.17
+        size 0.18
+    }
+}
+hull {
+    sphere {
+        position -1.17 38.0 1.17
+        size 0.12
+    }
+    sphere {
+        position 1.17 38.0 1.17
+        size 0.12
+    }
+}
+hull {
+    sphere {
+        position -1.268 32.0 1.268
+        size 0.09
+    }
+    sphere {
+        position 1.17 38.0 1.17
+        size 0.09
+    }
+}
+hull {
+    sphere {
+        position 1.268 32.0 1.268
+        size 0.09
+    }
+    sphere {
+        position -1.17 38.0 1.17
+        size 0.09
+    }
+}
+hull {
+    sphere {
+        position 1.268 32.0 1.268
+        size 0.18
+    }
+    sphere {
+        position 1.17 38.0 1.17
+        size 0.18
+    }
+}
+hull {
+    sphere {
+        position 1.17 38.0 1.17
+        size 0.12
+    }
+    sphere {
+        position 1.17 38.0 -1.17
+        size 0.12
+    }
+}
+hull {
+    sphere {
+        position 1.268 32.0 1.268
+        size 0.09
+    }
+    sphere {
+        position 1.17 38.0 -1.17
+        size 0.09
+    }
+}
+hull {
+    sphere {
+        position 1.268 32.0 -1.268
+        size 0.09
+    }
+    sphere {
+        position 1.17 38.0 1.17
+        size 0.09
+    }
+}
+hull {
+    sphere {
+        position 0.0 38.0 -1.17
+        size 0.096
+    }
+    sphere {
+        position -1.17 38.0 -0.0
+        size 0.096
+    }
+}
+hull {
+    sphere {
+        position -1.17 38.0 -0.0
+        size 0.096
+    }
+    sphere {
+        position 0.0 38.0 1.17
+        size 0.096
+    }
+}
+hull {
+    sphere {
+        position 0.0 38.0 1.17
+        size 0.096
+    }
+    sphere {
+        position 1.17 38.0 -0.0
+        size 0.096
+    }
+}
+hull {
+    sphere {
+        position 1.17 38.0 -0.0
+        size 0.096
+    }
+    sphere {
+        position 0.0 38.0 -1.17
+        size 0.096
+    }
+}
+hull {
+    sphere {
+        position 1.17 38.0 -1.17
+        size 0.18
+    }
+    sphere {
+        position 1.073 44.0 -1.073
+        size 0.18
+    }
+}
+hull {
+    sphere {
+        position 1.073 44.0 -1.073
+        size 0.12
+    }
+    sphere {
+        position -1.073 44.0 -1.073
+        size 0.12
+    }
+}
+hull {
+    sphere {
+        position 1.17 38.0 -1.17
+        size 0.09
+    }
+    sphere {
+        position -1.073 44.0 -1.073
+        size 0.09
+    }
+}
+hull {
+    sphere {
+        position -1.17 38.0 -1.17
+        size 0.09
+    }
+    sphere {
+        position 1.073 44.0 -1.073
+        size 0.09
+    }
+}
+hull {
+    sphere {
+        position -1.17 38.0 -1.17
+        size 0.18
+    }
+    sphere {
+        position -1.073 44.0 -1.073
+        size 0.18
+    }
+}
+hull {
+    sphere {
+        position -1.073 44.0 -1.073
+        size 0.12
+    }
+    sphere {
+        position -1.073 44.0 1.073
+        size 0.12
+    }
+}
+hull {
+    sphere {
+        position -1.17 38.0 -1.17
+        size 0.09
+    }
+    sphere {
+        position -1.073 44.0 1.073
+        size 0.09
+    }
+}
+hull {
+    sphere {
+        position -1.17 38.0 1.17
+        size 0.09
+    }
+    sphere {
+        position -1.073 44.0 -1.073
+        size 0.09
+    }
+}
+hull {
+    sphere {
+        position -1.17 38.0 1.17
+        size 0.18
+    }
+    sphere {
+        position -1.073 44.0 1.073
+        size 0.18
+    }
+}
+hull {
+    sphere {
+        position -1.073 44.0 1.073
+        size 0.12
+    }
+    sphere {
+        position 1.073 44.0 1.073
+        size 0.12
+    }
+}
+hull {
+    sphere {
+        position -1.17 38.0 1.17
+        size 0.09
+    }
+    sphere {
+        position 1.073 44.0 1.073
+        size 0.09
+    }
+}
+hull {
+    sphere {
+        position 1.17 38.0 1.17
+        size 0.09
+    }
+    sphere {
+        position -1.073 44.0 1.073
+        size 0.09
+    }
+}
+hull {
+    sphere {
+        position 1.17 38.0 1.17
+        size 0.18
+    }
+    sphere {
+        position 1.073 44.0 1.073
+        size 0.18
+    }
+}
+hull {
+    sphere {
+        position 1.073 44.0 1.073
+        size 0.12
+    }
+    sphere {
+        position 1.073 44.0 -1.073
+        size 0.12
+    }
+}
+hull {
+    sphere {
+        position 1.17 38.0 1.17
+        size 0.09
+    }
+    sphere {
+        position 1.073 44.0 -1.073
+        size 0.09
+    }
+}
+hull {
+    sphere {
+        position 1.17 38.0 -1.17
+        size 0.09
+    }
+    sphere {
+        position 1.073 44.0 1.073
+        size 0.09
+    }
+}
+hull {
+    sphere {
+        position 0.0 44.0 -1.073
+        size 0.096
+    }
+    sphere {
+        position -1.073 44.0 -0.0
+        size 0.096
+    }
+}
+hull {
+    sphere {
+        position -1.073 44.0 -0.0
+        size 0.096
+    }
+    sphere {
+        position 0.0 44.0 1.073
+        size 0.096
+    }
+}
+hull {
+    sphere {
+        position 0.0 44.0 1.073
+        size 0.096
+    }
+    sphere {
+        position 1.073 44.0 -0.0
+        size 0.096
+    }
+}
+hull {
+    sphere {
+        position 1.073 44.0 -0.0
+        size 0.096
+    }
+    sphere {
+        position 0.0 44.0 -1.073
+        size 0.096
+    }
+}
+hull {
+    sphere {
+        position 1.073 44.0 -1.073
         size 0.18
     }
     sphere {
@@ -976,7 +1816,37 @@ hull {
 }
 hull {
     sphere {
-        position -1.3 30.0 -1.3
+        position 1.04 46.0 -1.04
+        size 0.12
+    }
+    sphere {
+        position -1.04 46.0 -1.04
+        size 0.12
+    }
+}
+hull {
+    sphere {
+        position 1.073 44.0 -1.073
+        size 0.09
+    }
+    sphere {
+        position -1.04 46.0 -1.04
+        size 0.09
+    }
+}
+hull {
+    sphere {
+        position -1.073 44.0 -1.073
+        size 0.09
+    }
+    sphere {
+        position 1.04 46.0 -1.04
+        size 0.09
+    }
+}
+hull {
+    sphere {
+        position -1.073 44.0 -1.073
         size 0.18
     }
     sphere {
@@ -986,7 +1856,37 @@ hull {
 }
 hull {
     sphere {
-        position -1.3 30.0 1.3
+        position -1.04 46.0 -1.04
+        size 0.12
+    }
+    sphere {
+        position -1.04 46.0 1.04
+        size 0.12
+    }
+}
+hull {
+    sphere {
+        position -1.073 44.0 -1.073
+        size 0.09
+    }
+    sphere {
+        position -1.04 46.0 1.04
+        size 0.09
+    }
+}
+hull {
+    sphere {
+        position -1.073 44.0 1.073
+        size 0.09
+    }
+    sphere {
+        position -1.04 46.0 -1.04
+        size 0.09
+    }
+}
+hull {
+    sphere {
+        position -1.073 44.0 1.073
         size 0.18
     }
     sphere {
@@ -996,12 +1896,112 @@ hull {
 }
 hull {
     sphere {
-        position 1.3 30.0 1.3
+        position -1.04 46.0 1.04
+        size 0.12
+    }
+    sphere {
+        position 1.04 46.0 1.04
+        size 0.12
+    }
+}
+hull {
+    sphere {
+        position -1.073 44.0 1.073
+        size 0.09
+    }
+    sphere {
+        position 1.04 46.0 1.04
+        size 0.09
+    }
+}
+hull {
+    sphere {
+        position 1.073 44.0 1.073
+        size 0.09
+    }
+    sphere {
+        position -1.04 46.0 1.04
+        size 0.09
+    }
+}
+hull {
+    sphere {
+        position 1.073 44.0 1.073
         size 0.18
     }
     sphere {
         position 1.04 46.0 1.04
         size 0.18
+    }
+}
+hull {
+    sphere {
+        position 1.04 46.0 1.04
+        size 0.12
+    }
+    sphere {
+        position 1.04 46.0 -1.04
+        size 0.12
+    }
+}
+hull {
+    sphere {
+        position 1.073 44.0 1.073
+        size 0.09
+    }
+    sphere {
+        position 1.04 46.0 -1.04
+        size 0.09
+    }
+}
+hull {
+    sphere {
+        position 1.073 44.0 -1.073
+        size 0.09
+    }
+    sphere {
+        position 1.04 46.0 1.04
+        size 0.09
+    }
+}
+hull {
+    sphere {
+        position 0.0 46.0 -1.04
+        size 0.096
+    }
+    sphere {
+        position -1.04 46.0 -0.0
+        size 0.096
+    }
+}
+hull {
+    sphere {
+        position -1.04 46.0 -0.0
+        size 0.096
+    }
+    sphere {
+        position 0.0 46.0 1.04
+        size 0.096
+    }
+}
+hull {
+    sphere {
+        position 0.0 46.0 1.04
+        size 0.096
+    }
+    sphere {
+        position 1.04 46.0 -0.0
+        size 0.096
+    }
+}
+hull {
+    sphere {
+        position 1.04 46.0 -0.0
+        size 0.096
+    }
+    sphere {
+        position 0.0 46.0 -1.04
+        size 0.096
     }
 }
 hull {
@@ -1041,6 +2041,186 @@ hull {
     }
     sphere {
         position 7.3 32.0 -0.0
+        size 0.08
+    }
+}
+hull {
+    sphere {
+        position 2.776 33.12 -0.0
+        size 0.08
+    }
+    sphere {
+        position 2.776 32.0 -0.951
+        size 0.08
+    }
+}
+hull {
+    sphere {
+        position 2.776 33.12 -0.0
+        size 0.08
+    }
+    sphere {
+        position 2.776 32.0 0.951
+        size 0.08
+    }
+}
+hull {
+    sphere {
+        position 2.776 32.0 -0.951
+        size 0.08
+    }
+    sphere {
+        position 2.776 32.0 0.951
+        size 0.08
+    }
+}
+hull {
+    sphere {
+        position 4.284 32.747 -0.0
+        size 0.08
+    }
+    sphere {
+        position 4.284 32.0 -0.634
+        size 0.08
+    }
+}
+hull {
+    sphere {
+        position 4.284 32.747 -0.0
+        size 0.08
+    }
+    sphere {
+        position 4.284 32.0 0.634
+        size 0.08
+    }
+}
+hull {
+    sphere {
+        position 4.284 32.0 -0.634
+        size 0.08
+    }
+    sphere {
+        position 4.284 32.0 0.634
+        size 0.08
+    }
+}
+hull {
+    sphere {
+        position 5.792 32.373 -0.0
+        size 0.08
+    }
+    sphere {
+        position 5.792 32.0 -0.317
+        size 0.08
+    }
+}
+hull {
+    sphere {
+        position 5.792 32.373 -0.0
+        size 0.08
+    }
+    sphere {
+        position 5.792 32.0 0.317
+        size 0.08
+    }
+}
+hull {
+    sphere {
+        position 5.792 32.0 -0.317
+        size 0.08
+    }
+    sphere {
+        position 5.792 32.0 0.317
+        size 0.08
+    }
+}
+hull {
+    sphere {
+        position 1.243 33.5 -0.0
+        size 0.08
+    }
+    sphere {
+        position 2.776 32.0 -0.951
+        size 0.08
+    }
+}
+hull {
+    sphere {
+        position 1.243 33.5 -0.0
+        size 0.08
+    }
+    sphere {
+        position 2.776 32.0 0.951
+        size 0.08
+    }
+}
+hull {
+    sphere {
+        position 1.268 32.0 -1.268
+        size 0.08
+    }
+    sphere {
+        position 2.776 32.0 0.951
+        size 0.08
+    }
+}
+hull {
+    sphere {
+        position 2.776 33.12 -0.0
+        size 0.08
+    }
+    sphere {
+        position 4.284 32.0 -0.634
+        size 0.08
+    }
+}
+hull {
+    sphere {
+        position 2.776 33.12 -0.0
+        size 0.08
+    }
+    sphere {
+        position 4.284 32.0 0.634
+        size 0.08
+    }
+}
+hull {
+    sphere {
+        position 2.776 32.0 -0.951
+        size 0.08
+    }
+    sphere {
+        position 4.284 32.0 0.634
+        size 0.08
+    }
+}
+hull {
+    sphere {
+        position 4.284 32.747 -0.0
+        size 0.08
+    }
+    sphere {
+        position 5.792 32.0 -0.317
+        size 0.08
+    }
+}
+hull {
+    sphere {
+        position 4.284 32.747 -0.0
+        size 0.08
+    }
+    sphere {
+        position 5.792 32.0 0.317
+        size 0.08
+    }
+}
+hull {
+    sphere {
+        position 4.284 32.0 -0.634
+        size 0.08
+    }
+    sphere {
+        position 5.792 32.0 0.317
         size 0.08
     }
 }
@@ -1086,6 +2266,186 @@ hull {
 }
 hull {
     sphere {
+        position -2.776 33.12 -0.0
+        size 0.08
+    }
+    sphere {
+        position -2.776 32.0 -0.951
+        size 0.08
+    }
+}
+hull {
+    sphere {
+        position -2.776 33.12 -0.0
+        size 0.08
+    }
+    sphere {
+        position -2.776 32.0 0.951
+        size 0.08
+    }
+}
+hull {
+    sphere {
+        position -2.776 32.0 -0.951
+        size 0.08
+    }
+    sphere {
+        position -2.776 32.0 0.951
+        size 0.08
+    }
+}
+hull {
+    sphere {
+        position -4.284 32.747 -0.0
+        size 0.08
+    }
+    sphere {
+        position -4.284 32.0 -0.634
+        size 0.08
+    }
+}
+hull {
+    sphere {
+        position -4.284 32.747 -0.0
+        size 0.08
+    }
+    sphere {
+        position -4.284 32.0 0.634
+        size 0.08
+    }
+}
+hull {
+    sphere {
+        position -4.284 32.0 -0.634
+        size 0.08
+    }
+    sphere {
+        position -4.284 32.0 0.634
+        size 0.08
+    }
+}
+hull {
+    sphere {
+        position -5.792 32.373 -0.0
+        size 0.08
+    }
+    sphere {
+        position -5.792 32.0 -0.317
+        size 0.08
+    }
+}
+hull {
+    sphere {
+        position -5.792 32.373 -0.0
+        size 0.08
+    }
+    sphere {
+        position -5.792 32.0 0.317
+        size 0.08
+    }
+}
+hull {
+    sphere {
+        position -5.792 32.0 -0.317
+        size 0.08
+    }
+    sphere {
+        position -5.792 32.0 0.317
+        size 0.08
+    }
+}
+hull {
+    sphere {
+        position -1.243 33.5 -0.0
+        size 0.08
+    }
+    sphere {
+        position -2.776 32.0 -0.951
+        size 0.08
+    }
+}
+hull {
+    sphere {
+        position -1.243 33.5 -0.0
+        size 0.08
+    }
+    sphere {
+        position -2.776 32.0 0.951
+        size 0.08
+    }
+}
+hull {
+    sphere {
+        position -1.268 32.0 -1.268
+        size 0.08
+    }
+    sphere {
+        position -2.776 32.0 0.951
+        size 0.08
+    }
+}
+hull {
+    sphere {
+        position -2.776 33.12 -0.0
+        size 0.08
+    }
+    sphere {
+        position -4.284 32.0 -0.634
+        size 0.08
+    }
+}
+hull {
+    sphere {
+        position -2.776 33.12 -0.0
+        size 0.08
+    }
+    sphere {
+        position -4.284 32.0 0.634
+        size 0.08
+    }
+}
+hull {
+    sphere {
+        position -2.776 32.0 -0.951
+        size 0.08
+    }
+    sphere {
+        position -4.284 32.0 0.634
+        size 0.08
+    }
+}
+hull {
+    sphere {
+        position -4.284 32.747 -0.0
+        size 0.08
+    }
+    sphere {
+        position -5.792 32.0 -0.317
+        size 0.08
+    }
+}
+hull {
+    sphere {
+        position -4.284 32.747 -0.0
+        size 0.08
+    }
+    sphere {
+        position -5.792 32.0 0.317
+        size 0.08
+    }
+}
+hull {
+    sphere {
+        position -4.284 32.0 -0.634
+        size 0.08
+    }
+    sphere {
+        position -5.792 32.0 0.317
+        size 0.08
+    }
+}
+hull {
+    sphere {
         position 1.17 38.0 -1.17
         size 0.1
     }
@@ -1121,6 +2481,186 @@ hull {
     }
     sphere {
         position 7.3 38.0 -0.0
+        size 0.08
+    }
+}
+hull {
+    sphere {
+        position 2.702 39.121 -0.0
+        size 0.08
+    }
+    sphere {
+        position 2.702 38.0 -0.878
+        size 0.08
+    }
+}
+hull {
+    sphere {
+        position 2.702 39.121 -0.0
+        size 0.08
+    }
+    sphere {
+        position 2.702 38.0 0.878
+        size 0.08
+    }
+}
+hull {
+    sphere {
+        position 2.702 38.0 -0.878
+        size 0.08
+    }
+    sphere {
+        position 2.702 38.0 0.878
+        size 0.08
+    }
+}
+hull {
+    sphere {
+        position 4.235 38.747 -0.0
+        size 0.08
+    }
+    sphere {
+        position 4.235 38.0 -0.585
+        size 0.08
+    }
+}
+hull {
+    sphere {
+        position 4.235 38.747 -0.0
+        size 0.08
+    }
+    sphere {
+        position 4.235 38.0 0.585
+        size 0.08
+    }
+}
+hull {
+    sphere {
+        position 4.235 38.0 -0.585
+        size 0.08
+    }
+    sphere {
+        position 4.235 38.0 0.585
+        size 0.08
+    }
+}
+hull {
+    sphere {
+        position 5.768 38.374 -0.0
+        size 0.08
+    }
+    sphere {
+        position 5.768 38.0 -0.293
+        size 0.08
+    }
+}
+hull {
+    sphere {
+        position 5.768 38.374 -0.0
+        size 0.08
+    }
+    sphere {
+        position 5.768 38.0 0.293
+        size 0.08
+    }
+}
+hull {
+    sphere {
+        position 5.768 38.0 -0.293
+        size 0.08
+    }
+    sphere {
+        position 5.768 38.0 0.293
+        size 0.08
+    }
+}
+hull {
+    sphere {
+        position 1.146 39.5 -0.0
+        size 0.08
+    }
+    sphere {
+        position 2.702 38.0 -0.878
+        size 0.08
+    }
+}
+hull {
+    sphere {
+        position 1.146 39.5 -0.0
+        size 0.08
+    }
+    sphere {
+        position 2.702 38.0 0.878
+        size 0.08
+    }
+}
+hull {
+    sphere {
+        position 1.17 38.0 -1.17
+        size 0.08
+    }
+    sphere {
+        position 2.702 38.0 0.878
+        size 0.08
+    }
+}
+hull {
+    sphere {
+        position 2.702 39.121 -0.0
+        size 0.08
+    }
+    sphere {
+        position 4.235 38.0 -0.585
+        size 0.08
+    }
+}
+hull {
+    sphere {
+        position 2.702 39.121 -0.0
+        size 0.08
+    }
+    sphere {
+        position 4.235 38.0 0.585
+        size 0.08
+    }
+}
+hull {
+    sphere {
+        position 2.702 38.0 -0.878
+        size 0.08
+    }
+    sphere {
+        position 4.235 38.0 0.585
+        size 0.08
+    }
+}
+hull {
+    sphere {
+        position 4.235 38.747 -0.0
+        size 0.08
+    }
+    sphere {
+        position 5.768 38.0 -0.293
+        size 0.08
+    }
+}
+hull {
+    sphere {
+        position 4.235 38.747 -0.0
+        size 0.08
+    }
+    sphere {
+        position 5.768 38.0 0.293
+        size 0.08
+    }
+}
+hull {
+    sphere {
+        position 4.235 38.0 -0.585
+        size 0.08
+    }
+    sphere {
+        position 5.768 38.0 0.293
         size 0.08
     }
 }
@@ -1166,6 +2706,186 @@ hull {
 }
 hull {
     sphere {
+        position -2.702 39.121 -0.0
+        size 0.08
+    }
+    sphere {
+        position -2.702 38.0 -0.878
+        size 0.08
+    }
+}
+hull {
+    sphere {
+        position -2.702 39.121 -0.0
+        size 0.08
+    }
+    sphere {
+        position -2.702 38.0 0.878
+        size 0.08
+    }
+}
+hull {
+    sphere {
+        position -2.702 38.0 -0.878
+        size 0.08
+    }
+    sphere {
+        position -2.702 38.0 0.878
+        size 0.08
+    }
+}
+hull {
+    sphere {
+        position -4.235 38.747 -0.0
+        size 0.08
+    }
+    sphere {
+        position -4.235 38.0 -0.585
+        size 0.08
+    }
+}
+hull {
+    sphere {
+        position -4.235 38.747 -0.0
+        size 0.08
+    }
+    sphere {
+        position -4.235 38.0 0.585
+        size 0.08
+    }
+}
+hull {
+    sphere {
+        position -4.235 38.0 -0.585
+        size 0.08
+    }
+    sphere {
+        position -4.235 38.0 0.585
+        size 0.08
+    }
+}
+hull {
+    sphere {
+        position -5.768 38.374 -0.0
+        size 0.08
+    }
+    sphere {
+        position -5.768 38.0 -0.293
+        size 0.08
+    }
+}
+hull {
+    sphere {
+        position -5.768 38.374 -0.0
+        size 0.08
+    }
+    sphere {
+        position -5.768 38.0 0.293
+        size 0.08
+    }
+}
+hull {
+    sphere {
+        position -5.768 38.0 -0.293
+        size 0.08
+    }
+    sphere {
+        position -5.768 38.0 0.293
+        size 0.08
+    }
+}
+hull {
+    sphere {
+        position -1.146 39.5 -0.0
+        size 0.08
+    }
+    sphere {
+        position -2.702 38.0 -0.878
+        size 0.08
+    }
+}
+hull {
+    sphere {
+        position -1.146 39.5 -0.0
+        size 0.08
+    }
+    sphere {
+        position -2.702 38.0 0.878
+        size 0.08
+    }
+}
+hull {
+    sphere {
+        position -1.17 38.0 -1.17
+        size 0.08
+    }
+    sphere {
+        position -2.702 38.0 0.878
+        size 0.08
+    }
+}
+hull {
+    sphere {
+        position -2.702 39.121 -0.0
+        size 0.08
+    }
+    sphere {
+        position -4.235 38.0 -0.585
+        size 0.08
+    }
+}
+hull {
+    sphere {
+        position -2.702 39.121 -0.0
+        size 0.08
+    }
+    sphere {
+        position -4.235 38.0 0.585
+        size 0.08
+    }
+}
+hull {
+    sphere {
+        position -2.702 38.0 -0.878
+        size 0.08
+    }
+    sphere {
+        position -4.235 38.0 0.585
+        size 0.08
+    }
+}
+hull {
+    sphere {
+        position -4.235 38.747 -0.0
+        size 0.08
+    }
+    sphere {
+        position -5.768 38.0 -0.293
+        size 0.08
+    }
+}
+hull {
+    sphere {
+        position -4.235 38.747 -0.0
+        size 0.08
+    }
+    sphere {
+        position -5.768 38.0 0.293
+        size 0.08
+    }
+}
+hull {
+    sphere {
+        position -4.235 38.0 -0.585
+        size 0.08
+    }
+    sphere {
+        position -5.768 38.0 0.293
+        size 0.08
+    }
+}
+hull {
+    sphere {
         position 1.073 44.0 -1.073
         size 0.1
     }
@@ -1201,6 +2921,186 @@ hull {
     }
     sphere {
         position 7.3 44.0 -0.0
+        size 0.08
+    }
+}
+hull {
+    sphere {
+        position 2.629 45.121 -0.0
+        size 0.08
+    }
+    sphere {
+        position 2.629 44.0 -0.804
+        size 0.08
+    }
+}
+hull {
+    sphere {
+        position 2.629 45.121 -0.0
+        size 0.08
+    }
+    sphere {
+        position 2.629 44.0 0.804
+        size 0.08
+    }
+}
+hull {
+    sphere {
+        position 2.629 44.0 -0.804
+        size 0.08
+    }
+    sphere {
+        position 2.629 44.0 0.804
+        size 0.08
+    }
+}
+hull {
+    sphere {
+        position 4.186 44.747 -0.0
+        size 0.08
+    }
+    sphere {
+        position 4.186 44.0 -0.536
+        size 0.08
+    }
+}
+hull {
+    sphere {
+        position 4.186 44.747 -0.0
+        size 0.08
+    }
+    sphere {
+        position 4.186 44.0 0.536
+        size 0.08
+    }
+}
+hull {
+    sphere {
+        position 4.186 44.0 -0.536
+        size 0.08
+    }
+    sphere {
+        position 4.186 44.0 0.536
+        size 0.08
+    }
+}
+hull {
+    sphere {
+        position 5.743 44.374 -0.0
+        size 0.08
+    }
+    sphere {
+        position 5.743 44.0 -0.268
+        size 0.08
+    }
+}
+hull {
+    sphere {
+        position 5.743 44.374 -0.0
+        size 0.08
+    }
+    sphere {
+        position 5.743 44.0 0.268
+        size 0.08
+    }
+}
+hull {
+    sphere {
+        position 5.743 44.0 -0.268
+        size 0.08
+    }
+    sphere {
+        position 5.743 44.0 0.268
+        size 0.08
+    }
+}
+hull {
+    sphere {
+        position 1.048 45.5 -0.0
+        size 0.08
+    }
+    sphere {
+        position 2.629 44.0 -0.804
+        size 0.08
+    }
+}
+hull {
+    sphere {
+        position 1.048 45.5 -0.0
+        size 0.08
+    }
+    sphere {
+        position 2.629 44.0 0.804
+        size 0.08
+    }
+}
+hull {
+    sphere {
+        position 1.073 44.0 -1.073
+        size 0.08
+    }
+    sphere {
+        position 2.629 44.0 0.804
+        size 0.08
+    }
+}
+hull {
+    sphere {
+        position 2.629 45.121 -0.0
+        size 0.08
+    }
+    sphere {
+        position 4.186 44.0 -0.536
+        size 0.08
+    }
+}
+hull {
+    sphere {
+        position 2.629 45.121 -0.0
+        size 0.08
+    }
+    sphere {
+        position 4.186 44.0 0.536
+        size 0.08
+    }
+}
+hull {
+    sphere {
+        position 2.629 44.0 -0.804
+        size 0.08
+    }
+    sphere {
+        position 4.186 44.0 0.536
+        size 0.08
+    }
+}
+hull {
+    sphere {
+        position 4.186 44.747 -0.0
+        size 0.08
+    }
+    sphere {
+        position 5.743 44.0 -0.268
+        size 0.08
+    }
+}
+hull {
+    sphere {
+        position 4.186 44.747 -0.0
+        size 0.08
+    }
+    sphere {
+        position 5.743 44.0 0.268
+        size 0.08
+    }
+}
+hull {
+    sphere {
+        position 4.186 44.0 -0.536
+        size 0.08
+    }
+    sphere {
+        position 5.743 44.0 0.268
         size 0.08
     }
 }
@@ -1246,41 +3146,701 @@ hull {
 }
 hull {
     sphere {
-        position 1.04 46.0 -1.04
-        size 0.1
+        position -2.629 45.121 -0.0
+        size 0.08
     }
     sphere {
-        position 0.0 50.0 -0.0
-        size 0.1
+        position -2.629 44.0 -0.804
+        size 0.08
+    }
+}
+hull {
+    sphere {
+        position -2.629 45.121 -0.0
+        size 0.08
+    }
+    sphere {
+        position -2.629 44.0 0.804
+        size 0.08
+    }
+}
+hull {
+    sphere {
+        position -2.629 44.0 -0.804
+        size 0.08
+    }
+    sphere {
+        position -2.629 44.0 0.804
+        size 0.08
+    }
+}
+hull {
+    sphere {
+        position -4.186 44.747 -0.0
+        size 0.08
+    }
+    sphere {
+        position -4.186 44.0 -0.536
+        size 0.08
+    }
+}
+hull {
+    sphere {
+        position -4.186 44.747 -0.0
+        size 0.08
+    }
+    sphere {
+        position -4.186 44.0 0.536
+        size 0.08
+    }
+}
+hull {
+    sphere {
+        position -4.186 44.0 -0.536
+        size 0.08
+    }
+    sphere {
+        position -4.186 44.0 0.536
+        size 0.08
+    }
+}
+hull {
+    sphere {
+        position -5.743 44.374 -0.0
+        size 0.08
+    }
+    sphere {
+        position -5.743 44.0 -0.268
+        size 0.08
+    }
+}
+hull {
+    sphere {
+        position -5.743 44.374 -0.0
+        size 0.08
+    }
+    sphere {
+        position -5.743 44.0 0.268
+        size 0.08
+    }
+}
+hull {
+    sphere {
+        position -5.743 44.0 -0.268
+        size 0.08
+    }
+    sphere {
+        position -5.743 44.0 0.268
+        size 0.08
+    }
+}
+hull {
+    sphere {
+        position -1.048 45.5 -0.0
+        size 0.08
+    }
+    sphere {
+        position -2.629 44.0 -0.804
+        size 0.08
+    }
+}
+hull {
+    sphere {
+        position -1.048 45.5 -0.0
+        size 0.08
+    }
+    sphere {
+        position -2.629 44.0 0.804
+        size 0.08
+    }
+}
+hull {
+    sphere {
+        position -1.073 44.0 -1.073
+        size 0.08
+    }
+    sphere {
+        position -2.629 44.0 0.804
+        size 0.08
+    }
+}
+hull {
+    sphere {
+        position -2.629 45.121 -0.0
+        size 0.08
+    }
+    sphere {
+        position -4.186 44.0 -0.536
+        size 0.08
+    }
+}
+hull {
+    sphere {
+        position -2.629 45.121 -0.0
+        size 0.08
+    }
+    sphere {
+        position -4.186 44.0 0.536
+        size 0.08
+    }
+}
+hull {
+    sphere {
+        position -2.629 44.0 -0.804
+        size 0.08
+    }
+    sphere {
+        position -4.186 44.0 0.536
+        size 0.08
+    }
+}
+hull {
+    sphere {
+        position -4.186 44.747 -0.0
+        size 0.08
+    }
+    sphere {
+        position -5.743 44.0 -0.268
+        size 0.08
+    }
+}
+hull {
+    sphere {
+        position -4.186 44.747 -0.0
+        size 0.08
+    }
+    sphere {
+        position -5.743 44.0 0.268
+        size 0.08
+    }
+}
+hull {
+    sphere {
+        position -4.186 44.0 -0.536
+        size 0.08
+    }
+    sphere {
+        position -5.743 44.0 0.268
+        size 0.08
+    }
+}
+hull {
+    sphere {
+        position 1.04 46.0 -1.04
+        size 0.14
+    }
+    sphere {
+        position 0.77 48.0 -0.77
+        size 0.14
+    }
+}
+hull {
+    sphere {
+        position 0.77 48.0 -0.77
+        size 0.12
+    }
+    sphere {
+        position -0.77 48.0 -0.77
+        size 0.12
+    }
+}
+hull {
+    sphere {
+        position 1.04 46.0 -1.04
+        size 0.09
+    }
+    sphere {
+        position -0.77 48.0 -0.77
+        size 0.09
     }
 }
 hull {
     sphere {
         position -1.04 46.0 -1.04
-        size 0.1
+        size 0.09
     }
     sphere {
-        position 0.0 50.0 -0.0
-        size 0.1
+        position 0.77 48.0 -0.77
+        size 0.09
+    }
+}
+hull {
+    sphere {
+        position -1.04 46.0 -1.04
+        size 0.14
+    }
+    sphere {
+        position -0.77 48.0 -0.77
+        size 0.14
+    }
+}
+hull {
+    sphere {
+        position -0.77 48.0 -0.77
+        size 0.12
+    }
+    sphere {
+        position -0.77 48.0 0.77
+        size 0.12
+    }
+}
+hull {
+    sphere {
+        position -1.04 46.0 -1.04
+        size 0.09
+    }
+    sphere {
+        position -0.77 48.0 0.77
+        size 0.09
     }
 }
 hull {
     sphere {
         position -1.04 46.0 1.04
-        size 0.1
+        size 0.09
     }
     sphere {
-        position 0.0 50.0 -0.0
-        size 0.1
+        position -0.77 48.0 -0.77
+        size 0.09
+    }
+}
+hull {
+    sphere {
+        position -1.04 46.0 1.04
+        size 0.14
+    }
+    sphere {
+        position -0.77 48.0 0.77
+        size 0.14
+    }
+}
+hull {
+    sphere {
+        position -0.77 48.0 0.77
+        size 0.12
+    }
+    sphere {
+        position 0.77 48.0 0.77
+        size 0.12
+    }
+}
+hull {
+    sphere {
+        position -1.04 46.0 1.04
+        size 0.09
+    }
+    sphere {
+        position 0.77 48.0 0.77
+        size 0.09
     }
 }
 hull {
     sphere {
         position 1.04 46.0 1.04
-        size 0.1
+        size 0.09
     }
     sphere {
-        position 0.0 50.0 -0.0
-        size 0.1
+        position -0.77 48.0 0.77
+        size 0.09
+    }
+}
+hull {
+    sphere {
+        position 1.04 46.0 1.04
+        size 0.14
+    }
+    sphere {
+        position 0.77 48.0 0.77
+        size 0.14
+    }
+}
+hull {
+    sphere {
+        position 0.77 48.0 0.77
+        size 0.12
+    }
+    sphere {
+        position 0.77 48.0 -0.77
+        size 0.12
+    }
+}
+hull {
+    sphere {
+        position 1.04 46.0 1.04
+        size 0.09
+    }
+    sphere {
+        position 0.77 48.0 -0.77
+        size 0.09
+    }
+}
+hull {
+    sphere {
+        position 1.04 46.0 -1.04
+        size 0.09
+    }
+    sphere {
+        position 0.77 48.0 0.77
+        size 0.09
+    }
+}
+hull {
+    sphere {
+        position 0.0 48.0 -0.77
+        size 0.096
+    }
+    sphere {
+        position -0.77 48.0 -0.0
+        size 0.096
+    }
+}
+hull {
+    sphere {
+        position -0.77 48.0 -0.0
+        size 0.096
+    }
+    sphere {
+        position 0.0 48.0 0.77
+        size 0.096
+    }
+}
+hull {
+    sphere {
+        position 0.0 48.0 0.77
+        size 0.096
+    }
+    sphere {
+        position 0.77 48.0 -0.0
+        size 0.096
+    }
+}
+hull {
+    sphere {
+        position 0.77 48.0 -0.0
+        size 0.096
+    }
+    sphere {
+        position 0.0 48.0 -0.77
+        size 0.096
+    }
+}
+hull {
+    sphere {
+        position 0.77 48.0 -0.77
+        size 0.14
+    }
+    sphere {
+        position 0.5 50.0 -0.5
+        size 0.14
+    }
+}
+hull {
+    sphere {
+        position 0.5 50.0 -0.5
+        size 0.12
+    }
+    sphere {
+        position -0.5 50.0 -0.5
+        size 0.12
+    }
+}
+hull {
+    sphere {
+        position 0.77 48.0 -0.77
+        size 0.09
+    }
+    sphere {
+        position -0.5 50.0 -0.5
+        size 0.09
+    }
+}
+hull {
+    sphere {
+        position -0.77 48.0 -0.77
+        size 0.09
+    }
+    sphere {
+        position 0.5 50.0 -0.5
+        size 0.09
+    }
+}
+hull {
+    sphere {
+        position -0.77 48.0 -0.77
+        size 0.14
+    }
+    sphere {
+        position -0.5 50.0 -0.5
+        size 0.14
+    }
+}
+hull {
+    sphere {
+        position -0.5 50.0 -0.5
+        size 0.12
+    }
+    sphere {
+        position -0.5 50.0 0.5
+        size 0.12
+    }
+}
+hull {
+    sphere {
+        position -0.77 48.0 -0.77
+        size 0.09
+    }
+    sphere {
+        position -0.5 50.0 0.5
+        size 0.09
+    }
+}
+hull {
+    sphere {
+        position -0.77 48.0 0.77
+        size 0.09
+    }
+    sphere {
+        position -0.5 50.0 -0.5
+        size 0.09
+    }
+}
+hull {
+    sphere {
+        position -0.77 48.0 0.77
+        size 0.14
+    }
+    sphere {
+        position -0.5 50.0 0.5
+        size 0.14
+    }
+}
+hull {
+    sphere {
+        position -0.5 50.0 0.5
+        size 0.12
+    }
+    sphere {
+        position 0.5 50.0 0.5
+        size 0.12
+    }
+}
+hull {
+    sphere {
+        position -0.77 48.0 0.77
+        size 0.09
+    }
+    sphere {
+        position 0.5 50.0 0.5
+        size 0.09
+    }
+}
+hull {
+    sphere {
+        position 0.77 48.0 0.77
+        size 0.09
+    }
+    sphere {
+        position -0.5 50.0 0.5
+        size 0.09
+    }
+}
+hull {
+    sphere {
+        position 0.77 48.0 0.77
+        size 0.14
+    }
+    sphere {
+        position 0.5 50.0 0.5
+        size 0.14
+    }
+}
+hull {
+    sphere {
+        position 0.5 50.0 0.5
+        size 0.12
+    }
+    sphere {
+        position 0.5 50.0 -0.5
+        size 0.12
+    }
+}
+hull {
+    sphere {
+        position 0.77 48.0 0.77
+        size 0.09
+    }
+    sphere {
+        position 0.5 50.0 -0.5
+        size 0.09
+    }
+}
+hull {
+    sphere {
+        position 0.77 48.0 -0.77
+        size 0.09
+    }
+    sphere {
+        position 0.5 50.0 0.5
+        size 0.09
+    }
+}
+hull {
+    sphere {
+        position 0.0 50.0 -0.5
+        size 0.096
+    }
+    sphere {
+        position -0.5 50.0 -0.0
+        size 0.096
+    }
+}
+hull {
+    sphere {
+        position -0.5 50.0 -0.0
+        size 0.096
+    }
+    sphere {
+        position 0.0 50.0 0.5
+        size 0.096
+    }
+}
+hull {
+    sphere {
+        position 0.0 50.0 0.5
+        size 0.096
+    }
+    sphere {
+        position 0.5 50.0 -0.0
+        size 0.096
+    }
+}
+hull {
+    sphere {
+        position 0.5 50.0 -0.0
+        size 0.096
+    }
+    sphere {
+        position 0.0 50.0 -0.5
+        size 0.096
+    }
+}
+hull {
+    sphere {
+        position 0.5 50.0 -0.5
+        size 0.09
+    }
+    sphere {
+        position 3.0 50.0 -0.0
+        size 0.09
+    }
+}
+hull {
+    sphere {
+        position 0.5 50.0 0.5
+        size 0.09
+    }
+    sphere {
+        position 3.0 50.0 -0.0
+        size 0.09
+    }
+}
+hull {
+    sphere {
+        position 1.333 50.0 -0.333
+        size 0.09
+    }
+    sphere {
+        position 1.333 50.0 0.333
+        size 0.09
+    }
+}
+hull {
+    sphere {
+        position 2.167 50.0 -0.167
+        size 0.09
+    }
+    sphere {
+        position 2.167 50.0 0.167
+        size 0.09
+    }
+}
+hull {
+    sphere {
+        position 0.5 50.0 -0.5
+        size 0.09
+    }
+    sphere {
+        position 1.333 50.0 0.333
+        size 0.09
+    }
+}
+hull {
+    sphere {
+        position 1.333 50.0 0.333
+        size 0.09
+    }
+    sphere {
+        position 2.167 50.0 -0.167
+        size 0.09
+    }
+}
+hull {
+    sphere {
+        position -0.5 50.0 -0.5
+        size 0.09
+    }
+    sphere {
+        position -3.0 50.0 -0.0
+        size 0.09
+    }
+}
+hull {
+    sphere {
+        position -0.5 50.0 0.5
+        size 0.09
+    }
+    sphere {
+        position -3.0 50.0 -0.0
+        size 0.09
+    }
+}
+hull {
+    sphere {
+        position -1.333 50.0 -0.333
+        size 0.09
+    }
+    sphere {
+        position -1.333 50.0 0.333
+        size 0.09
+    }
+}
+hull {
+    sphere {
+        position -2.167 50.0 -0.167
+        size 0.09
+    }
+    sphere {
+        position -2.167 50.0 0.167
+        size 0.09
+    }
+}
+hull {
+    sphere {
+        position -0.5 50.0 -0.5
+        size 0.09
+    }
+    sphere {
+        position -1.333 50.0 0.333
+        size 0.09
+    }
+}
+hull {
+    sphere {
+        position -1.333 50.0 0.333
+        size 0.09
+    }
+    sphere {
+        position -2.167 50.0 -0.167
+        size 0.09
     }
 }

@@ -1,0 +1,49 @@
+// 延線ワイヤをつなぐ専用クランプ（仮決め、決定47）。単位はメートル。X = 線の方向、Y = 上、Z = 横。
+// 原点 = 電線を切った端。並び: 圧縮型耐張クランプ → 平行クレビス → 三角の板 → U クレビス → 連繋ワイヤ（+X）。
+detail 12
+color 0.84 0.86 0.88
+// 圧縮型耐張クランプ（電線を圧縮でつかむ。電線は -X へ続く）
+cylinder {
+    size .07 .5 .07
+    position -.25 0 0
+    orientation 0.5 0 0
+}
+color 0.62 0.65 0.68
+cube {
+    size .14 .07 .07
+    position .07 0 0
+}
+// 平行クレビス → 三角の板（穴3つ）→ U クレビス → 連繋ワイヤ（+X へ）
+cube {
+    size .12 .03 .09
+    position .2 0 0
+}
+cube {
+    size .2 .02 .22
+    position .38 0 0
+    orientation 0 0 0
+}
+cylinder {
+    color 0.2 0.22 0.25
+    size .03 .04 .03
+    position 0.3 0 0.07
+}
+cylinder {
+    color 0.2 0.22 0.25
+    size .03 .04 .03
+    position 0.3 0 -0.07
+}
+cylinder {
+    color 0.2 0.22 0.25
+    size .03 .04 .03
+    position 0.46 0 0
+}
+torus {
+    size .025 .1 .1
+    position .56 0 0
+}
+cylinder {
+    size .02 .1 .02
+    position .64 0 0
+    orientation 0.5 0 0
+}

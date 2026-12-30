@@ -63,6 +63,9 @@ export class HoldButton {
     for (const t of ['pointerup', 'pointerleave', 'pointercancel']) this.el.addEventListener(t, off);
     this.key = key; this.on = on; this.off = off;
   }
+
+  /** ボタンの言葉を変える（工程ごとに「巻く」「進める」など）。 */
+  label(text) { this.el.querySelector('b').textContent = text; }
 }
 
 /** 縦の張力計（緑の帯・赤い線）。 */

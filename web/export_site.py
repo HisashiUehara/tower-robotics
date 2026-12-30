@@ -80,6 +80,7 @@ def export():
         "terrain": [n, cols, vector(m.hfield_size[0]), packed(m.hfield_data[a:a+n*cols], "<f4")],
         "tower": vector(scene.TOWER), "tip": vector(erection.TIP_LOCAL),
         "stubs": [pose(*scene.stub_pose(k)) for k in range(4)], "slots": slots,
+        "midpanel": [pose(*scene.midpanel_pose(k)) for k in range(4)], "horizontals": scene.HORIZONTALS,
     }
     dest = Path(__file__).with_name("site.scene.gz")
     dest.write_bytes(gzip.compress(json.dumps(data, separators=(",", ":")).encode(), compresslevel=9, mtime=0))

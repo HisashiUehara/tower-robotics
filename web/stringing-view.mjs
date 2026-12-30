@@ -1,6 +1,10 @@
 // 延線の現場の3D表示（three.js、z が上）。地形・地物・鉄塔4基・線・機械・人・ドローンを描く。
 // 見た目だけ。結果は stringing-model.mjs のルールで決まる。
 import * as T from 'three';
+import {angleTowerMesh} from './tower3d.mjs';
+import {OrbitRig} from './orbit-camera.mjs';
+import {climbingGear} from './climbing3d.mjs';
+import {legCorner, antiClimb} from './tower-design.mjs';
 import {pointInPoly} from './stringing-model.mjs';
 
 const Y = new T.Vector3(0, 1, 0);
@@ -47,9 +51,10 @@ export class StringingView {
     const sun = new T.DirectionalLight(0xfff4e0, 1.8);
     sun.position.set(-400, -600, 900);
     this.scene.add(sun);
-    this.cam = {target: v3(390, 0, 20), dist: 900, az: -60, el: 32};
-    this.goal = {...this.cam, target: this.cam.target.clone()};
-    this.user = {az: 0, el: 0, zoom: 1};
+    // カメラ（orbit-camera.mjs、3つの画面で共通）: 画面のプログラムが決める視点に、マウス・指の操作を重ねる
+    this.rig = new OrbitRig(this.camera, this.scene, {ground: (x, y) => this.ground(x, y), pickable: o => !o.userData.noPick && !o.material?.transparent});
+    this.rig.setGoal({target: [390, 0, 20], dist: 900, az: -60, el: 32});
+    this.rig.jump();
     this.#ground();
     this.#features();
     this.#towers();
@@ -57,7 +62,7 @@ export class StringingView {
     this.#props();
     this.resize();
     addEventListener('resize', () => this.resize());
-    this.#drag(canvas);
+    this.rig.attach(canvas);
   }
 
   ground = (x, y) => this.site.ground(x, y);
@@ -76,9 +81,12 @@ export class StringingView {
     }
     g.setAttribute('color', new T.Float32BufferAttribute(col, 3));
     g.computeVertexNormals();
-    this.scene.add(new T.Mesh(g, new T.MeshLambertMaterial({vertexColors: true})));
+    const land = new T.Mesh(g, new T.MeshLambertMaterial({vertexColors: true}));
+    land.userData.ground = true;
+    this.scene.add(land);
     const around = new T.Mesh(new T.PlaneGeometry(8000, 8000), new T.MeshLambertMaterial({color: COLORS.grass}));
     around.position.set((x0 + x1) / 2, (y0 + y1) / 2, -.4); // 地図の外も地面が続いて見えるように
+    around.userData.ground = true;
     this.scene.add(around);
   }
 
@@ -110,15 +118,18 @@ export class StringingView {
   }
 
   #towers() {
-    const members = this.site.design.members, n = members.length * this.site.towers.length;
-    const mesh = new T.InstancedMesh(new T.CylinderGeometry(1, 1, 1, 6), new T.MeshLambertMaterial({color: 0x9aa3ad}), n);
-    const m = new T.Matrix4();
-    let i = 0;
-    for (const t of this.site.towers) {
-      const z0 = this.ground(t.x, t.y), at = p => [t.x - p[1], t.y + p[0], z0 + p[2]]; // 90°回して腕金を線に直角へ
-      for (const mm of members) mesh.setMatrixAt(i++, rodMatrix(at(mm.p1), at(mm.p2), Math.max(mm.radius * 1.8, .16), m)); // 遠くからも見えるよう太めに
-    }
-    this.scene.add(mesh);
+    // 山形鋼の鉄塔（決定51）: 設計の部材（中マス材も設計に入っている）。腕金は線に直角へ90°回して置く
+    const members = this.site.design.members;
+    const towers = this.site.towers.map(t => {
+      const z0 = this.ground(t.x, t.y);
+      return {at: p => [t.x - p[1], t.y + p[0], z0 + p[2]], axis: [t.x, t.y]};
+    });
+    this.towerMesh = angleTowerMesh(towers, members);
+    this.scene.add(this.towerMesh);
+    // 昇降設備（決定54）: ステップボルトと昇塔防止装置（ふだんは鍵が掛かって閉じている）
+    this.gear = climbingGear(this.site.design, towers);
+    this.scene.add(this.gear.group);
+    this.towerAt = towers.map(t => t.at);
     const wheel = new T.TorusGeometry(.7, .18, 6, 14).rotateY(Math.PI / 2);
     this.sheaves = this.site.towers.map((_, k) => {
       const s = new T.Mesh(wheel, new T.MeshLambertMaterial({color: 0xffce54, emissive: 0x000000}));
@@ -149,6 +160,7 @@ export class StringingView {
     head.position.z = 1.85;
     person.add(body, head);
     person.scale.setScalar(2.2); // 遠くからでも見えるように大きめ
+    person.traverse(o => { o.userData.crew = true; });
     this.person = person;
     const drone = new T.Group();
     drone.add(new T.Mesh(new T.BoxGeometry(1.6, 1.6, .5), mat(0x222831)));
@@ -231,31 +243,22 @@ export class StringingView {
 
   glowSheave(k, on) { this.sheaves[k].material.emissive.setHex(on ? 0x8a6a00 : 0); }
 
-  focus({target, dist, az, el}) {
-    if (target) this.goal.target = v3(...target);
-    Object.assign(this.goal, Object.fromEntries(Object.entries({dist, az, el}).filter(([, v]) => v !== undefined)));
+  focus({target, dist, az, el}) { this.rig.setGoal({target, dist, az, el}); }
+
+  /** 鉄塔 k の、回線の側 side（設計の x の符号）にあるステップボルトの脚の、地面から z m の点。off = 塔の外へ離す m（足を掛ける所）。 */
+  climbLegPoint(k, z, side, off = .35) {
+    const d = this.site.design, leg = d.climbing.step_bolt_legs.find(j => legCorner(d, j, 1)[0] * side > 0);
+    const [x, y] = legCorner(d, leg, z), h = Math.hypot(x, y), f = (h + off) / h;
+    return this.towerAt[k]([x * f, y * f, z]);
   }
 
   overview() { this.focus({target: [390, 0, 25], dist: 900, az: -60, el: 32}); }
 
-  resetUser() { Object.assign(this.user, {az: 0, el: 0, zoom: 1}); }
+  /** V: 利用者が動かした分と追いかけをやめて、元の視点に戻す。 */
+  resetUser() { this.rig.reset(); }
 
-  #drag(canvas) {
-    const pointers = new Map();
-    canvas.addEventListener('pointerdown', e => { canvas.setPointerCapture(e.pointerId); pointers.set(e.pointerId, {x: e.clientX, y: e.clientY}); });
-    canvas.addEventListener('pointermove', e => {
-      const p = pointers.get(e.pointerId);
-      if (!p) return;
-      this.user.az -= (e.clientX - p.x) * .3;
-      this.user.el = Math.max(-25, Math.min(50, this.user.el + (e.clientY - p.y) * .25));
-      Object.assign(p, {x: e.clientX, y: e.clientY});
-    });
-    for (const type of ['pointerup', 'pointercancel']) canvas.addEventListener(type, e => pointers.delete(e.pointerId));
-    canvas.addEventListener('wheel', e => {
-      e.preventDefault();
-      this.user.zoom = Math.max(.25, Math.min(3, this.user.zoom * Math.exp(Math.max(-120, Math.min(120, e.deltaY)) * .0012)));
-    }, {passive: false});
-  }
+  /** 数字キー: 手元を追いかける（fn は世界の点を返す）。 */
+  followCrew(fn) { this.rig.follow(fn, 4); }
 
   resize() {
     const c = this.renderer.domElement, w = c.clientWidth || innerWidth, h = c.clientHeight || innerHeight;
@@ -265,13 +268,7 @@ export class StringingView {
   }
 
   render(dt) {
-    const k = 1 - Math.exp(-dt * 2.5), c = this.cam, g = this.goal;
-    c.target.lerp(g.target, k);
-    c.dist = lerp(c.dist, g.dist, k); c.az = lerp(c.az, g.az, k); c.el = lerp(c.el, g.el, k);
-    const az = (c.az + this.user.az) * Math.PI / 180, el = Math.max(4, Math.min(85, c.el + this.user.el)) * Math.PI / 180;
-    const d = c.dist * this.user.zoom;
-    this.camera.position.set(c.target.x + d * Math.cos(el) * Math.cos(az), c.target.y + d * Math.cos(el) * Math.sin(az), c.target.z + d * Math.sin(el));
-    this.camera.lookAt(c.target);
+    this.rig.update(dt);
     this.reel.rotation.y += dt * 2 * (this.spin ?? 0);
     this.renderer.render(this.scene, this.camera);
   }

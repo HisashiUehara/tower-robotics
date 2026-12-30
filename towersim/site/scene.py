@@ -12,7 +12,7 @@ import numpy as np
 
 from towersim.scene import erection, scenery, terrain
 from towersim.scene.erection import CRANE_POS, TOWER_POS
-from towersim.site.model import LOAD_XY, NARROW, ROUTE, ROUTE_S, STUB_TOP, Part, corner, level1_parts, route_point
+from towersim.site.model import LOAD_XY, NARROW, ROUTE, ROUTE_S, STUB_TOP, Part, corner, level1_midpanel, level1_parts, route_point
 
 VIS = scenery.VIS
 HIDE = np.array([0.0, 0.0, -30.0])
@@ -106,6 +106,8 @@ def build_site_mjcf() -> str:
         *(f'<body name="stub{k}" mocap="true" pos="0 0 -30">{_angle_geoms(1.25, 0.24, "tower_steel")}</body>' for k in range(4)),
         *(f'<body name="m_{p.id}" mocap="true" pos="0 0 -30">{_angle_geoms(p.length, max(p.width, 0.09), "tower_steel")}</body>'
           for p in parts),
+        *(f'<body name="mid{k}" mocap="true" pos="0 0 -30">{_angle_geoms(float(np.linalg.norm(b - a)), 0.09, "tower_steel")}</body>'
+          for k, (a, b) in enumerate(level1_midpanel())),
         _agv(0), _agv(1), _robot(0), _robot(1),
         _yards(),
     ])
@@ -171,6 +173,15 @@ def slerp(a: np.ndarray, b: np.ndarray, t: float) -> np.ndarray:
 def final_pose(p: Part) -> tuple[np.ndarray, np.ndarray]:
     """World centre and orientation of an installed member."""
     return TOWER + (p.p1 + p.p2) / 2, quat_x_along(p.p2 - p.p1)
+
+
+def midpanel_pose(k: int) -> tuple[np.ndarray, np.ndarray]:
+    """World centre and orientation of the first panel's k-th 中マス材 (visual only)."""
+    a, b = level1_midpanel()[k]
+    return TOWER + (a + b) / 2, quat_x_along(b - a)
+
+
+HORIZONTALS = [p.id for p in level1_parts() if p.kind == "horizontal"]
 
 
 def stub_pose(k: int) -> tuple[np.ndarray, np.ndarray]:

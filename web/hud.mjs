@@ -4,7 +4,7 @@ import {BUNDLES, BUNDLE_NAME, DEADLINE_S, DEFLECT_LIMIT_MM, FOOT_GOOD_MM, FOOT_T
   TORQUE_BAND, VEHICLE_STATE, clamp, marked, maxDeflection, smooth} from './model.mjs';
 
 const C = {ink: '#f5f7fa', ink2: '#c4cbd4', ink3: '#8c94a0', ok: '#48c878', warn: '#f5af32', bad: '#ee5448', accent: '#6eaaff', gold: '#ffce54',
-  zone: '#287846', track: '#323842'};
+  zone: '#287846', zoneHi: '#2f9a58', track: '#323842'};
 const KEYCAP = {Enter: 'Enter', Escape: 'Esc', Backspace: 'BackSpace', ' ': 'Space', s: 'S', x: 'X', f: 'F'};
 const CIRCLED = '①②③④⑤⑥';
 const TUTORIAL = [
@@ -113,23 +113,30 @@ const PANELS = {
     h('p', `${KIND_NAME[part.kind]}  長さ ${part.length.toFixed(2)}m`)]],
 
   swing({mg}) {
-    const [el, draw] = gauge(340, 225, '吊り荷の振れ。緑の範囲がロープを引く位置'), read = h('p.read');
+    const [el, draw] = gauge(340, 225, '吊り荷の振れ。緑の範囲でEnter'), read = h('p.read');
     const cx = 170, cy = 6, r = 200, at = a => [cx + r * Math.sin(a * Math.PI / 180), cy + r * Math.cos(a * Math.PI / 180)];
     return ['side', [h('h2', `要所: 介錯（${mg.part.name}）`), el, read], () => {
-      const {A, theta, limit, done} = mg;
+      const {A, theta, limit, done} = mg, now = Math.abs(theta) >= .65 * A, side = Math.sign(theta) || 1;
       setText(read, `振れ幅 ${A.toFixed(1)}°（${done.toFixed(1)}°未満で振れ止まり）`);
       setTone(read, A < 6 ? 'ok' : A < 10 ? 'warn' : 'bad');
-      el.classList.toggle('now', Math.abs(theta) >= .65 * A);
+      el.classList.toggle('now', now);
       draw(g => {
-        for (const s of [-1, 1]) {
+        for (const s of [-1, 1]) { // 押す範囲（振れの端）: 明るい緑。いま玉が入っている側はさらに明るく
           g.beginPath(); g.moveTo(cx, cy);
           for (let i = 0; i <= 7; i++) g.lineTo(...at(s * A * (.65 + .35 * i / 7)));
-          g.closePath(); g.fillStyle = C.zone; g.fill();
+          g.closePath(); g.fillStyle = now && s === side ? C.ok : C.zoneHi; g.fill();
+          g.strokeStyle = C.ok; g.lineWidth = 3; g.stroke();
           line(g, cx, cy, ...at(s * limit), C.bad, 2);
         }
         const [x, y] = at(theta);
         line(g, cx, cy, x, y, C.ink, 3);
         circle(g, x, y, 10); g.fillStyle = C.gold; g.fill();
+        if (now) { // 押す場所と押す瞬間に、一言だけ
+          g.font = '900 28px system-ui, sans-serif'; g.textAlign = 'center'; g.lineWidth = 6; g.strokeStyle = '#0b1119';
+          const [tx, ty] = at(side * A * .8);
+          g.strokeText('ここでEnter', tx - side * 18, ty - 26); g.fillStyle = C.ink; g.fillText('ここでEnter', tx - side * 18, ty - 26);
+          g.textAlign = 'start';
+        }
       });
     }];
   },

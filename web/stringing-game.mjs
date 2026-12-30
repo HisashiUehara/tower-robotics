@@ -2,6 +2,8 @@
 // ルールは stringing-model.mjs（PC版 towersim/stringing/model.py と一致）。ステージは JSON から読む。
 import stage from '../assets/stages/stringing/three_span.json';
 import towerSpec from '../assets/stages/towers/standard_50m.json';
+import {antiClimb} from './tower-design.mjs';
+import {crewKey} from './orbit-camera.mjs';
 import {Job, Site, engineTension, makeRoute, roadUnderLine, siteEval, spanHeight, walkEval, windAt, backTension} from './stringing-model.mjs';
 import {SiteMap} from './stringing-map.mjs';
 import {StringingView, groundSegs} from './stringing-view.mjs';
@@ -54,11 +56,17 @@ class StringingGame {
     this.stageEl = stageEl;
     this.steps = PHASES.map(([, name], i) => h('li', `${'①②③④⑤⑥'[i]} ${name}`));
     this.$.steps.append(...this.steps);
+    // Shift+1: 作業員（ロープを運ぶ・昇る人）の手元を追いかけて映す。V で元の視点（orbit-camera.mjs）
+    addEventListener('keydown', e => {
+      if (crewKey(e) !== 1 || !e.shiftKey || e.altKey || e.ctrlKey || e.metaKey) return;
+      e.preventDefault();
+      this.followCrew(1);
+    });
     addEventListener('keydown', e => {
       if (e.altKey || e.ctrlKey || e.metaKey) return;
       const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
       if ((key === 'Enter' || key === ' ') && document.activeElement?.matches('button:focus-visible')) return;
-      if (!/^(Enter|Escape|Backspace|ArrowUp|ArrowDown|[ 1234wepqmc])$/.test(key)) return;
+      if (!/^(Enter|Escape|Backspace|ArrowUp|ArrowDown|[ 1234wepqmcv])$/.test(key)) return;
       e.preventDefault();
       if (!e.repeat || key.startsWith('Arrow')) this.press(key);
     });
@@ -88,9 +96,18 @@ class StringingGame {
 
   sleep(sec) { return new Promise((res, rej) => this.sleepers.push({at: this.time + sec, res, rej})); }
 
+  /** 作業員の手元（この画面では1人: ロープを運ぶ・昇る人）。見えていなければ null。 */
+  crewHand(n) {
+    const p = this.view.person;
+    if (n !== 1 || !p.parent) return null;
+    return [p.position.x, p.position.y, p.position.z + 2.2 * 1.2];
+  }
+
+  followCrew(n) { if (this.crewHand(n)) this.view.followCrew(() => this.crewHand(n)); }
+
   press(key) {
     if (key === 'm') return this.toggleMute();
-    if (key === 'c') return this.view.resetUser();
+    if (key === 'c' || key === 'v') return this.view.resetUser();
     if (key === 'Escape' && this.mode !== 'title' && this.mode !== 'result') return this.togglePause();
     if (this.paused) { if (key === 'q') this.abort(); return; }
     this.onKey?.(key);
@@ -383,17 +400,25 @@ class StringingGame {
   async runThread() {
     this.setMode('run', 'thread');
     this.panel(null);
-    this.hints([[null, 'ロープを腕金まで上げて、金車に通しています'], ['c', '視点を戻す']]);
+    this.hints([[null, 'ロープを腕金まで上げて金車に通す（昇塔防止装置の鍵を開け、ステップボルトで昇る）'], ['c', '視点を戻す']]);
     const steps = this.job.thread(), n = this.site.towers.length, hung = [];
     for (const s of steps) {
       const t = this.site.towers[s.tower], sh = this.site.sheave(s.tower), foot = [t.x, t.y + 3, this.site.ground(t.x, t.y) + .5];
       this.view.focus({target: [t.x, t.y, 30], dist: 120, az: -70 + s.tower * 10, el: 18});
       this.view.glowSheave(s.tower, true);
+      // 昇降設備（決定54）: 昇塔防止装置の鍵を開けて扉を開き、ステップボルトの脚を昇り、腕金を伝って金車へ。降りたら扉を閉めて鍵を掛ける
+      const side = Math.sign(sh[1] - t.y) || 1, arm = sh[2] - this.site.ground(t.x, t.y) + .4;
+      const base = this.view.climbLegPoint(s.tower, 0, side), top = this.view.climbLegPoint(s.tower, arm, side);
+      const gate = antiClimb(this.site.design).z;
       await this.animate(s.end - s.start, s.start, k => {
-        const up = [foot[0], foot[1] + (sh[1] - foot[1]) * k, foot[2] + (sh[2] - foot[2]) * k];
+        const lerp = (a, b, f) => a.map((v, i) => v + (b[i] - v) * Math.min(1, Math.max(0, f)));
+        const up = k < .12 ? lerp(foot, base, k / .06) : k < .85 ? lerp(base, top, (k - .12) / .73) : lerp(top, sh, (k - .85) / .15);
+        this.view.gear.setGate(s.tower, k < .04 ? 0 : k < .12 ? (k - .04) / .08 : k < .97 ? 1 : 0);
+        if (k >= .12 && this.view.gear.gateOpen(s.tower) < 1 && up[2] - base[2] > gate) up[2] = base[2] + gate; // 扉が開いていないと上がれない
         this.view.show(this.view.person, k < 1 ? up : null);
         this.view.setLines([...this.ropeDone, ...hung, [foot, up, 'rope6']]);
       });
+      this.view.gear.setGate(s.tower, 0);
       this.view.glowSheave(s.tower, false);
       if (s.tower === 0 || s.tower === n - 1) hung.push([sh, foot, 'rope6']);
       this.sfx.play('clunk', .4);

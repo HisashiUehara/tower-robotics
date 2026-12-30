@@ -1,15 +1,16 @@
 // 作業員の段取り（D-12）。作業員ごとに「仕事」の列を持ち、順に片付ける。張替・延線で共通に使う。
-// 仕事: {move: 'walk'|'climb'|'ride', to: 場所, say} … 場所まで動く（昇るは途中を早送り）
+// 仕事: {move: 'walk'|'climb'|'ride'|'ladder', to: 場所, say} … 場所まで動く（昇る・電線の上は長いと早送り）
 //       {act, sec, say, at: 場所}                  … その場で動きを sec 秒（sec なしなら1回分、hold なら次の仕事まで）
 // 場所は resolve(名前) で {p: [x, y, z], face: [dx, dy], line: bool} に直す（電線の上の場所は毎フレーム解き直す）。
 // 決まり: 高い所で動く前には必ず安全帯を掛け替える（掛け替えの仕事を自動で入れる）。
 import * as T from 'three';
 import {ACTIONS, CREW} from './crew3d.mjs';
 
-const HOOK_SEC = 1.6, SKIP_RISE = 2, ALOFT = 3; // 昇るとき実際に見せる高さ（下と上で各2m）・高い所とみなす高さ
-const SPEED = {walk: ACTIONS.walk.speed * 2, climb: ACTIONS.climb.speed * 4, ride: 1.6};
-const RATE = {walk: 2, climb: 4, ride: 1};
-const RIDE_MAX = 5; // 電線の上の移動は長くても5秒で見せる
+const HOOK_SEC = 1.6, ALOFT = 3; // 掛け替えの秒・高い所とみなす高さ
+const SPEED = {walk: ACTIONS.walk.speed * 2, climb: ACTIONS.climb.speed * 4, ride: 1.6, ladder: 1};
+const RATE = {walk: 2, climb: 4, ride: 1, ladder: 2};
+const ANIM = {walk: 'walk', climb: 'climb', ride: 'ride', ladder: 'climb'}; // 動くときの動き（電線梯子は昇る動きで伝う）
+const RIDE_MAX = 10, CLIMB_MAX = 7; // 電線の上は長くても10秒、昇るのは長くても7秒で見せる（途中で消さずに早送り）
 
 export class Crew {
   constructor(scene, factory, resolve, ground, layer) {
@@ -25,6 +26,7 @@ export class Crew {
     m.tag.style.setProperty('--c', `#${CREW[id].color.toString(16).padStart(6, '0')}`);
     this.layer.append(m.tag);
     this.scene.add(w.root);
+    w.root.traverse(o => { o.userData.crew = true; }); // カメラの当たり（orbit-camera.mjs）では部品に数えない
     this.members[id] = m;
     this.put(id, place);
     return m;
@@ -87,7 +89,7 @@ export class Crew {
   #length(m, t) {
     if (!t.move) return t.sec ?? 2;
     const a = this.resolve(t.from ?? m.place).p, b = this.resolve(t.to).p, d = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
-    if (t.move === 'climb') return Math.min(d, 2 * SKIP_RISE) / SPEED.climb + .6;
+    if (t.move === 'climb') return Math.min(CLIMB_MAX, Math.max(1.5, d / SPEED.climb)); // 長く昇るのは早送り
     if (t.move === 'ride') return Math.min(RIDE_MAX, Math.max(1.2, d / SPEED.ride)); // 長い宙乗りは早送り
     return d / SPEED[t.move];
   }
@@ -99,7 +101,7 @@ export class Crew {
     t.from = m.place;
     t.len = this.#length(m, t);
     m.say = t.say ?? m.say;
-    if (t.move) m.w.play(t.move, {rate: RATE[t.move]});
+    if (t.move) m.w.play(ANIM[t.move], {rate: RATE[t.move]});
     else {
       if (t.at) { const at = this.resolve(t.at); m.pos.set(...at.p); m.place = t.at; this.#face(m, at.face); }
       m.w.play(t.act, {restart: !ACTIONS[t.act]?.loop});
@@ -125,16 +127,18 @@ export class Crew {
   #move(m, t) {
     const a = this.resolve(t.from).p, b = this.resolve(t.to).p, k = Math.min(1, t.t / t.len);
     if (t.move === 'climb') {
-      // 下と上の2mだけ見せ、その間は早送り（一瞬消える）
-      const up = b[2] > a[2], span = Math.abs(b[2] - a[2]), show = Math.min(span / 2, SKIP_RISE), firstEnd = show / span;
-      const half = (t.len - .6) / 2, tt = t.t;
-      let f;
-      if (tt < half) f = firstEnd * tt / half;
-      else if (tt < half + .6) { f = firstEnd + (1 - 2 * firstEnd) * (tt - half) / .6; }
-      else f = 1 - firstEnd + firstEnd * Math.min(1, (tt - half - .6) / half);
-      m.w.root.visible = !(tt > half && tt < half + .6);
-      m.pos.set(...lerp3(a, b, f));
-      m.w.play('climb', {rate: up ? RATE.climb : -RATE.climb});
+      m.w.root.visible = true;
+      const p = lerp3(a, b, k), stop = this.gate?.(m, a, b); // 昇塔防止装置（決定54）: 鍵が掛かっていたら、その下で止まって待つ
+      if (stop != null && p[2] > stop) {
+        const ks = Math.max(0, (stop - a[2]) / (b[2] - a[2]));
+        t.t = ks * t.len; m.blocked = true; m.say = '昇塔防止装置に鍵が掛かっていて昇れない';
+        m.pos.set(...lerp3(a, b, ks));
+        m.w.play('idle');
+        return;
+      }
+      if (m.blocked) { m.blocked = false; m.blockedNoted = false; m.say = t.say ?? m.say; }
+      m.pos.set(...p);
+      m.w.play('climb', {rate: b[2] > a[2] ? RATE.climb : -RATE.climb});
       this.#face(m, this.resolve(t.to).face ?? this.resolve(t.from).face);
       return;
     }

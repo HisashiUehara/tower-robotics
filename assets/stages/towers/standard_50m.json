@@ -9,18 +9,62 @@
     "top_leg_height": 46.0,
     "top_width_ratio": 0.8,
     "peak_height": 50.0,
-    "arm_levels": [32.0, 38.0, 44.0],
+    "arm_levels": [
+      32.0,
+      38.0,
+      44.0
+    ],
     "arm_length": 6.0,
-    "arm_post_height": 1.5
+    "arm_post_height": 1.5,
+    "top_panel_heights": [
+      32.0,
+      38.0,
+      44.0,
+      46.0
+    ],
+    "peak_panel_heights": [
+      48.0,
+      50.0
+    ],
+    "peak_top_width": 1.0,
+    "gw_arm_length": 2.5,
+    "gw_arm_panels": 3,
+    "arm_panels": 4
   },
   "member_radius": {
     "leg": 0.11,
     "horizontal": 0.06,
     "brace": 0.045,
+    "midpanel": 0.048,
     "top_leg": 0.09,
     "arm_chord": 0.05,
     "arm_web": 0.04,
-    "peak": 0.05
+    "peak": 0.07,
+    "gw_arm": 0.045
   },
-  "erection_order": ["leg", "horizontal", "brace"]
+  "erection_order": [
+    "leg",
+    "horizontal",
+    "brace"
+  ],
+  "climbing": {
+    "note": "昇降設備（決定54）。ステップボルトは主柱材に千鳥・縦2列・40cm 間隔で片面ずつ交互（JP4104249B2・JP2008253091A）。付ける脚・範囲・寸法は仮決め K30〜K32。昇塔防止装置は地上3〜5m・4脚を囲う金網のひさし・塔体に近い部分が開閉（JP2539514Y2）。寸法・鍵は仮決め K33〜K35",
+    "step_bolt_legs": [
+      1,
+      3
+    ],
+    "pitch": 0.4,
+    "from": 0.4,
+    "top_gap": 0.4,
+    "bolt_length": 0.22,
+    "bolt_radius": 0.012,
+    "flange_inset": 0.05,
+    "anti_climb": {
+      "z": 3.5,
+      "rise": 0.8,
+      "reach": 1.1,
+      "gate_width": 1.6,
+      "lock": "南京錠"
+    }
+  }
 }

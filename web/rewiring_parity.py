@@ -7,7 +7,7 @@ import math
 from dataclasses import asdict
 
 from towersim.rewiring.drive import drive
-from towersim.rewiring.model import Line, gust, load_stage
+from towersim.rewiring.model import Job, Line, gust, load_stage, with_live
 
 BASE = {"place": "town", "method": "hanging", "wind_call": "stop", "fix": "lull", "counter": "rope"}
 PLANS = [
@@ -24,6 +24,7 @@ PLANS = [
     {**BASE, "wind_call": "go"},
     {**BASE, "fix": "never"},
     {**BASE, "fix": "spam"},
+    {**BASE, "fix": "leave"},
     {**BASE, "ok_early": True},
 ]
 DRAWS = [[], [0.1, 0.9, 0.9, 0.0, 0.9, 0.9, 0.2, 0.9]]
@@ -50,5 +51,17 @@ out = {
     "under": [[p, s, line.under_margins(p, s)] for p in ("town", "field") for s in (10.5, 30)],
     "gust": [[name, s / 4, gust(g, stage["wind"]["base"], s / 4)] for name, g in stage["gusts"].items() for s in range(-8, 160, 7)],
     "runs": [run(p, d) for p in PLANS for d in (DRAWS if p is BASE else DRAWS[:1])],
+    "zone": [[[x, y, z], line.in_live_zone((x, y, z))] for x in (-8, -1, -0.31, -0.2, 0, 0.2, 0.31, 1, 8) for y in (-2, 0, 3) for z in (0.5, 1.6, 30)],
+    "spots": line.barrier_spots(),
+    "spots_1L": Line(with_live(stage, "1L")).barrier_spots(),
+    "target_1L": with_live(stage, "1L")["target"],
+    "signs": line.signs(),
+    "signs_1L": Line(with_live(stage, "1L")).signs(),
+    "climb_leg": [line.climb_leg(), Line(with_live(stage, "1L")).climb_leg()],
 }
+j = Job(line)
+out["trespass"] = [j.trespass("A"), j.trespass("B"), [list(x) for x in j.log], j.st.accident]
+j = Job(line)
+out["lock"] = [j.climb(0, 2.0, "A"), j.climb(0, 6.0, "A"), j.unlock(0, "A"), j.climb(0, 6.0, "A"), j.relock(1, "E"), j.climb(1, 40.0, "E"),
+               dict(j.anti_climb), [list(x) for x in j.log]]
 print(json.dumps(out, ensure_ascii=False, indent=1))

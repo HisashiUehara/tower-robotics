@@ -12,7 +12,7 @@ import numpy as np
 from towersim.config import CellConfig
 from towersim.scene import terrain, textures
 from towersim.scene.meshes import Mesh
-from towersim.scene.tower import build_design
+from towersim.scene.tower import anti_climb, build_design, step_bolts
 
 VIS = 'contype="0" conaffinity="0" mass="0"'
 HIDDEN_GROUP = 3  # collision-only geoms of the cell
@@ -118,10 +118,11 @@ def existing_line() -> str:
     """Two finished towers and their conductors: the line this job extends."""
     d = build_design()
     hw = d.waist_width / 2
-    steel, insul, cable = Mesh(), Mesh(), Mesh()
+    steel, insul, cable, gear = Mesh(), Mesh(), Mesh(), Mesh()
     for y in LINE_TOWERS_Y:
         base = np.array([LINE_X, y, ground_z(LINE_X, y)])
         members_into(steel, d, range(d.panels + 1), base)
+        climbing_into(gear, d, base)
         for z in d.arm_levels:
             for sx in (1, -1):
                 x = sx * (hw + d.arm_length - 0.2)
@@ -134,7 +135,31 @@ def existing_line() -> str:
             x = LINE_X + sx * (hw + d.arm_length - 0.2)
             for (ya, za), (yb, zb) in zip(zip(ys, zs), list(zip(ys, zs))[1:]):
                 _catenary(cable, x, ya, za + z_arm - 2.4, yb, zb + z_arm - 2.4, sag=3.5)
-    return mesh_geom("line_steel", steel, "tower_steel") + mesh_geom("line_insul", insul, "insulator") + mesh_geom("line_cable", cable, "cable")
+    return (mesh_geom("line_steel", steel, "tower_steel") + mesh_geom("line_climb", gear, "steel") + mesh_geom("line_insul", insul, "insulator")
+            + mesh_geom("line_cable", cable, "cable"))
+
+
+def climbing_into(mesh: Mesh, d, base) -> Mesh:
+    """昇降設備 (決定54) of a finished tower: the step bolts, and the anti-climb device closed and locked —
+    its frame, and the wire mesh of the skirt drawn as a 0.3 m grid of thin bars."""
+    base = np.asarray(base, float)
+    r = d.climbing["bolt_radius"]
+    for b in step_bolts(d):
+        mesh.prism(base + b["p1"], base + b["p2"], r, sides=4)
+    a = anti_climb(d)
+    for f in range(4):
+        n = (f + 1) % 4
+        i0, i1, o0, o1 = (base + np.asarray(p) for p in (a["inner"][f], a["inner"][n], a["outer"][f], a["outer"][n]))
+        for p0, p1 in ((i0, i1), (o0, o1), (i0, o0)):
+            mesh.prism(p0, p1, 0.025, sides=4)
+        across = max(2, int(round(np.linalg.norm(i1 - i0) / 0.3)))
+        for k in range(1, across):
+            t = k / across
+            mesh.prism(i0 + (i1 - i0) * t, o0 + (o1 - o0) * t, 0.006, sides=4)
+        for k in range(1, 4):
+            t = k / 4
+            mesh.prism(i0 + (o0 - i0) * t, i1 + (o1 - i1) * t, 0.006, sides=4)
+    return mesh
 
 
 def _catenary(mesh: Mesh, x, ya, za, yb, zb, sag: float, n: int = 12) -> None:

@@ -2,6 +2,7 @@
 // どの工程も「await this.tick() で1フレーム進め、押されたキーを受け取る」形で書いてある。
 import * as T from 'three';
 import * as M from './model.mjs';
+import {crewKey} from './orbit-camera.mjs';
 import {loadSiteView, yawQuat} from './site-view.mjs';
 import {Hud} from './hud.mjs';
 import {Sfx} from './sound.mjs';
@@ -39,7 +40,8 @@ class Input {
     addEventListener('keydown', e => {
       if (e.altKey || e.ctrlKey || e.metaKey) return;
       const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
-      if (!/^(Enter|Escape|Backspace|Arrow\w+|[ sxfcm123])$/.test(key)) return;
+      if (e.shiftKey && crewKey(e)) return; // Shift+数字は作業員を選ぶ（下）
+      if (!/^(Enter|Escape|Backspace|Arrow\w+|[ sxfcmv123])$/.test(key)) return;
       // Tab で選んだボタンの Enter / Space は、ブラウザのクリックに任せる
       if ((key === 'Enter' || key === ' ') && document.activeElement?.matches('button:focus-visible')) return;
       e.preventDefault();
@@ -49,27 +51,15 @@ class Input {
     addEventListener('keyup', e => this.held.delete(e.key));
     addEventListener('blur', () => this.held.clear());
 
-    const pointers = new Map();
-    const spread = () => { const [a, b] = [...pointers.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
-    canvas.addEventListener('pointerdown', e => { canvas.setPointerCapture(e.pointerId); pointers.set(e.pointerId, {x: e.clientX, y: e.clientY}); });
-    canvas.addEventListener('pointermove', e => {
-      const p = pointers.get(e.pointerId);
-      if (!p) return;
-      const before = pointers.size === 2 ? spread() : 0, dx = e.clientX - p.x, dy = e.clientY - p.y;
-      Object.assign(p, {x: e.clientX, y: e.clientY});
-      if (before) this.zoom(before / Math.max(1, spread()));
-      else {
-        this.user.az -= dx * .3;
-        this.user.el = clamp(this.user.el - dy * .3, -50, 30);
-      }
+    // マウス・指の操作は orbit-camera.mjs（view.rig.attach）。Shift+数字 = 作業員（ボルト締めロボット）の手元を追う
+    addEventListener('keydown', e => {
+      const n = crewKey(e);
+      if (n && e.shiftKey && !e.altKey && !e.ctrlKey && !e.metaKey) { e.preventDefault(); this.queue.push(`crew${n}`); }
     });
-    for (const type of ['pointerup', 'pointercancel']) canvas.addEventListener(type, e => pointers.delete(e.pointerId));
-    canvas.addEventListener('wheel', e => { e.preventDefault(); this.zoom(Math.exp(clamp(e.deltaY, -120, 120) * .0011)); }, {passive: false});
   }
   press(key) { this.queue.push(key); }
   take() { return this.queue.splice(0); }
-  zoom(k) { this.user.zoom = clamp(this.user.zoom * k, .35, 2.5); }
-  resetView() { Object.assign(this.user, {az: 0, el: 0, zoom: 1}); }
+  resetView() { this.view?.rig.reset(); }
 }
 
 // ---------------------------------------------------------------- 本体
@@ -77,6 +67,9 @@ class SiteGame {
   constructor(view, hud, input, sfx) {
     Object.assign(this, {view, hud, input, sfx, last: performance.now(), dt: 0, wall: 0, fast: false});
     this.shot = [[11, 3, 5], 46, 200, -16];
+    window.assembly = this; // ブラウザ通しテストが画面の部材を数える
+    input.view = view;
+    view.rig.attach(view.canvas ?? document.getElementById('scene'));
   }
 
   async run() {
@@ -121,6 +114,12 @@ class SiteGame {
     await this.result();
   }
 
+  /** 中マス材（仮決め K1、見た目だけ）: 水平材4本が取り付いたら出す（scene.py の midpanel_pose と同じ）。 */
+  showMidpanel() {
+    const on = this.view.horizontals.every(id => this.where.get(id) === 'installed');
+    for (let k = 0; k < 4; k++) on ? this.view.put(`mid${k}`, ...this.view.midpanel(k)) : this.view.hide(`mid${k}`);
+  }
+
   /** 現場を初期状態に戻す。done なら1段目が完成した姿（タイトル用）。 */
   newSite(done = false) {
     const site = this.site = new M.Site(), {view} = this;
@@ -135,12 +134,24 @@ class SiteGame {
       view.put(`footing${k}`, c.setZ(done ? 0 : -.4));
     }
     for (const p of site.parts) view.put(`m_${p.id}`, ...(done ? view.final(p.id) : view.stock(p.id)));
+    this.showMidpanel();
     this.parkRobots();
     this.setHook(view.tower.clone().setZ(view.tip().z - 12));
     this.placeVehicles(new M.Logistics([]));
     this.hud.reset();
   }
   corner(k) { const [x, y] = M.corner(k); return v3(x, y).add(this.view.tower); }
+  /** 作業員（この画面ではボルト締めロボット 2台）の手元。n = 1, 2。 */
+  crewHand(n) { const p = this.view.pos(`robot${n - 1}`); return p ? [p.x, p.y, p.z + .9] : null; }
+  get crewCount() { return 2; }
+
+  /** Shift+数字: その作業員の手元を追いかけて映す（V で元の視点）。 */
+  followCrew(n) {
+    if (n < 1 || n > this.crewCount) return;
+    this.view.rig.follow(() => this.crewHand(n), 3);
+    this.following = n;
+  }
+
   parkRobots() { for (let i = 0; i < 2; i++) this.view.put(`robot${i}`, v3(6.6, 1.6 - i, .3), yawQuat(0)); }
 
   // ---------------------------------------------------------------- 1フレーム
@@ -167,7 +178,8 @@ class SiteGame {
       if (key === 'Escape') await this.pause();
       else if (key === 'f') this.toggleSpeed();
       else if (key === 's' && this.site.working) this.toggleWork();
-      else if (key === 'c') this.input.resetView();
+      else if (key === 'c' || key === 'v') this.input.resetView();
+      else if (key.startsWith('crew')) this.followCrew(Number(key.slice(4)));
       else keys.push(key);
     }
     this.dt = this.wall * (this.ff && this.fast ? 3 : 1);
@@ -481,6 +493,7 @@ class SiteGame {
     } else p.wrong = hooked !== p.id;
     await this.carry(p.id, ...this.view.final(p.id), 3);
     this.where.set(p.id, 'installed');
+    this.showMidpanel();
     const misfit = site.misfit(p);
     if (misfit > M.FIT_MM) {
       st.reworkHoles++;
@@ -515,6 +528,7 @@ class SiteGame {
       this.setHook(at.add(up(this.hangHeight(p.id, qFinal))));
     });
     this.where.set(p.id, 'installed');
+    this.showMidpanel();
     this.robotTo(0, this.end(p, 0));
     this.sfx.play('clang', .7);
     this.toast('シノ打込み → 仮ボルト', 'ok', 1.5);
@@ -528,7 +542,7 @@ class SiteGame {
     const {site, view, sfx} = this, name = `m_${p.id}`;
     const mg = {part: p, A: 5 + .5 * site.windSpeed, theta: 0, limit: SWING_LIMIT, done: SWING_DONE};
     this.show('swing', mg);
-    this.hints = [['Enter', '振れの端で介錯ロープを引く'], ['s', '作業中止']];
+    this.hints = [['Enter', '緑の範囲で介錯ロープを引く'], ['s', '作業中止']];
     const hook = this.hook.clone(), q = view.quat(name), h = this.hangHeight(p.id, q);
     const axis = v3(-(hook.y - view.crane0.y), hook.x - view.crane0.x).normalize();
     for (let t = 0, cool = 0; ;) {
@@ -541,7 +555,7 @@ class SiteGame {
       mg.theta = mg.A * Math.sin(2 * Math.PI * t / SWING_T);
       if (keys.includes('Enter')) {
         if (Math.abs(mg.theta) >= .65 * mg.A) { mg.A *= .42; this.toast('介錯OK', 'ok', .8); sfx.play('coin', .4); }
-        else { mg.A *= 1.25; this.toast('逆効果！ 振れの端で引こう', 'warn', 1.2); sfx.play('buzz', .35); }
+        else { mg.A *= 1.25; this.toast('逆効果！ 緑の範囲で引こう', 'warn', 1.2); sfx.play('buzz', .35); }
       }
       if (mg.A > SWING_LIMIT && !cool) {
         site.stats.swingHits++;

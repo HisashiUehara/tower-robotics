@@ -27,12 +27,18 @@ def say(job: Job, word: str, tries: int = 6) -> None:
 def drive(plan: dict, draws: list | None = None) -> Job:
     """plan のキー: place, method, protect, monitor,
     wind: "feather"（緑の帯に収める）/ "hold"（押しっぱなし）, early_stop（力が残ったまま止め・外す）, no_stop（止めを送らない）,
-    wind_call: "stop" / "go" / None（決めない）, fix: "lull" / "spam" / "never", counter: rope / wind_up / stop / none / late,
+    wind_call: "stop" / "go" / None（決めない）, counter: rope / wind_up / stop / none / late,
+    fix（吊金車の展開で反転したとき）: "lull"（止めて風の合間に戻す）/ "spam"（風が強いうちから戻す）/ "never"（戻さずに曳行を続ける）
+      / "leave"（風が弱まるまで待つが、戻さずにそのまま展開を終える）,
     ok_early（入り終わる前によし）"""
     job = Job(place=plan.get("place", "town"), method=plan.get("method", "hanging"), protect=plan.get("protect", False),
               monitor=plan.get("monitor", False), draws=draws)
     while job.step in AUTO_STEPS:
         job.auto()
+        if job.step == "deploy":
+            _deploy(job, plan)
+    if job.over:
+        return job
     _release(job, plan)
     if job.over:
         return job
@@ -41,6 +47,21 @@ def drive(plan: dict, draws: list | None = None) -> Job:
         return job
     _mount(job, plan)
     return job
+
+
+def _deploy(job: Job, plan: dict) -> None:
+    g, fix = job.stage["gusts"]["deploy"], plan.get("fix", "lull")
+
+    def each(j: Job) -> None:
+        if j.flipped and (fix == "spam" or (fix == "lull" and j.wind() <= g["fix_max_wind"])):
+            j.fix()
+
+    def hold(j: Job) -> bool:
+        if not j.flipped or fix == "never":
+            return True
+        return fix == "leave" and j.wind() <= g["fix_max_wind"]
+
+    wait(job, lambda j: j.step != "deploy", limit=200, hold=hold, each=each)
 
 
 def _release(job: Job, plan: dict) -> None:
@@ -61,13 +82,9 @@ def _release(job: Job, plan: dict) -> None:
 
 
 def _sleeve(job: Job, plan: dict) -> None:
-    g = job.stage["gusts"]["work"]
-
     def each(j: Job) -> None:
         if j.decision == "wind" and plan.get("wind_call"):
             j.decide_wind(plan["wind_call"] == "stop")
-        if j.flipped and (plan.get("fix") == "spam" or (plan.get("fix", "lull") == "lull" and j.wind() <= g["fix_max_wind"])):
-            j.fix()
 
     wait(job, lambda j: j.step != "sleeve", limit=200, each=each)
 

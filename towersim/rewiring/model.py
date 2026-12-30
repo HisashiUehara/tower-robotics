@@ -3,8 +3,12 @@
 範囲（決定27・31）: 1径間・1L上相・工程1〜5（延線できる状態にするまで）。1L は停止、2L は送電中。
 作り直し（決定34〜39、docs/PLAN.md の D-11）:
   * 工法は「吊金工法」と「生延線（吊金なし）」。生延線は垂れ込みが大きく、下に物があれば防護が要る
-  * 検電・接地、仕掛け準備、吊金車の展開、クランプの解体、スリーブの処理は「見せるだけ」で失敗しない
-  * 失敗は判断（強風で止めるか、2L 接近の防ぎ方、合図のタイミング）と直接操作（巻き取り、吊金車を戻す）だけ
+  * 検電・接地、パイロットロープ、仕掛け準備、クランプの解体、スリーブの処理は「見せるだけ」で失敗しない
+  * 失敗は判断（強風で止めるか、2L 接近の防ぎ方、合図のタイミング）と直接操作（吊金車の展開と反転を戻す、巻き取り）だけ
+吊金工法の手順（決定46〜、docs/PLAN.md の D-13）:
+  * 吊金車の展開は、宙乗り機の作業員が曳行ロープを引いて行う（「進める」を押している間だけ進む）。展開の間はクランプを外さない
+  * 展開の途中で風が吹くと吊金車が反転する。風が強いうちに戻さず曳行を続けると、曳行ロープが電線に巻き付いて切れる（手戻り）
+  * 反転を残したまま進めると、延線金車に入れて延線ワイヤをつないだとき、専用クランプ（耐張クランプ＋連繋ワイヤ）が絡んで事故
 SIMPLIFIED_MODEL: ゲーム用の簡略モデル。数値はすべてステージ JSON (assets/stages/rewiring/one_span.json) にある。
   * たるみ ≒ w·S²/(8T)。吊金工法では、電線は支持線（保持の張力）のたるみ＋吊金車の高さまでしか垂れない
   * 2L への接近: 径間の中央での横の間隔だけを見る。振れ ≒ たるみ × sin(atan(風の力 ÷ 重さ))
@@ -16,21 +20,24 @@ SIMPLIFIED_MODEL: ゲーム用の簡略モデル。数値はすべてステー�
 
 from __future__ import annotations
 
+import copy
 import json
 import math
 from dataclasses import dataclass, field
 from functools import lru_cache
 from pathlib import Path
 
+from towersim.scene.tower import anti_climb, leg_corner
 from towersim.stringing.model import STAGES, Site
 
 STAGE_PATH = STAGES / "rewiring" / "one_span.json"
-AUTO_STEPS = ("safety", "rig", "deploy")
-STEP_NAME = {"safety": "検電・接地", "rig": "仕掛け準備", "deploy": "吊金車の展開", "release": "巻き取り・クランプ解体",
+AUTO_STEPS = ("safety", "pilot", "rig")
+STEP_NAME = {"safety": "検電・接地", "pilot": "パイロットロープ", "rig": "仕掛け準備", "deploy": "吊金車の展開", "release": "巻き取り・クランプ解体",
              "sleeve": "スリーブの処理", "mount": "延線金車に入れる", "done": "完了"}
 REPLY = {"巻け": "巻きます", "止め": "止めます", "緩め": "緩めます", "よし": "よし"}
-AUTO_LOG = {"safety": "1L上相を検電（電気なし）し、接地線を取り付けた", "rig": "作業員が電線に乗り、レバーとワイヤを組んだ",
-            "deploy": "吊金車を約30m間隔に展開した"}
+AUTO_LOG = {"safety": "1L上相を検電（電気なし）し、接地線を取り付けた",
+            "pilot": "自走機でパイロットロープを張り、曳行ロープとメッセンジャロープをつないだ",
+            "rig": "作業員が電線梯子で電線に移り、レバーとワイヤを組んだ"}
 COUNTERS = ("rope", "wind_up", "stop", "none")
 
 
@@ -47,6 +54,22 @@ def by_id(items: list, key: str) -> dict:
     return next(x for x in items if x["id"] == key)
 
 
+def with_live(stage: dict, live: str) -> dict:
+    """The stage with circuit `live` energised and the other one stopped for the work (the setting of
+    which circuit is live). The target and the wind's direction move with it, so the job is the mirror image."""
+    ids = [c["id"] for c in stage["circuits"]]
+    if live not in ids:
+        raise ValueError(f"no circuit {live!r} (have {ids})")
+    s = copy.deepcopy(stage)
+    was = next(c["id"] for c in s["circuits"] if c["live"])
+    for c in s["circuits"]:
+        c["live"] = c["id"] == live
+    s["target"]["circuit"] = next(c["id"] for c in s["circuits"] if not c["live"])
+    if was != live:
+        s["wind"]["toward"] = -s["wind"]["toward"]
+    return s
+
+
 # ---------------------------------------------------------------- 幾何と風
 class Line:
     """1径間の現場: 電線の位置、たるみ、下の物との離隔、風による横の振れ、2L との間隔。"""
@@ -60,6 +83,52 @@ class Line:
 
     def circuit(self, cid: str) -> dict:
         return by_id(self.stage["circuits"], cid)
+
+    # -- 活線側の区域と遮断板（決定53）。点は鉄塔の座標: x = 腕金の向き（circuits の side が正の側が +）、z = 地面からの高さ
+    @property
+    def live_circuit(self) -> dict:
+        return next(c for c in self.stage["circuits"] if c["live"])
+
+    def in_live_zone(self, p) -> bool:
+        """Is the point (x, y, z) past the tower's centre plane into the live half (by more than the margin)?
+        The zone is a vertical half of the tower and everything beyond it (the live arms and conductors),
+        not a height band; the ground around the footings (below min_height) is outside it."""
+        b = self.stage["barrier"]
+        return p[2] > b["min_height"] and p[0] * self.live_circuit["side"] > b["margin"]
+
+    def barrier_spots(self) -> list[dict]:
+        """Where the barriers go: a bar with a red flag on the hanger at the root of every live arm, and a bar at the
+        peak. (The nets across the tower body are gone: no source puts anything on the crossing members, 決定55.)"""
+        d, b, s = self.site.design, self.stage["barrier"], self.live_circuit["side"]
+        out = []
+        for z in d.arm_levels:
+            x = s * (d.half_width(z) + b["bar_from_face"])
+            out.append({"kind": "bar", "where": f"活線側の腕金の付け根（高さ {z:g}m）", "x": x, "y": 0.0, "z0": z, "z1": z, "width": 0.0})
+        out.append({"kind": "bar", "where": "頂部", "x": s * b["peak_offset"], "y": 0.0, "z0": d.top_leg_height, "z1": d.peak_height, "width": 0.0})
+        return out
+
+    def signs(self) -> list[dict]:
+        """回線標識板 on the tower body: below every arm, on the face that arm leaves from, and at the foot of each
+        climbing leg (昇塔部). Each names its circuit in its colour; the stopped circuit's boards carry a タブレット."""
+        d, g = self.site.design, self.stage["signs"]
+        target = self.stage["target"]["circuit"]
+        out = []
+        for c in self.stage["circuits"]:
+            for z in d.arm_levels:
+                zz = z - g["below_arm"]
+                out.append({"kind": "circuit_sign", "circuit": c["id"], "color": g["colors"][c["id"]], "where": f"{c['id']} の腕金の下（高さ {zz:g}m）",
+                            "x": c["side"] * d.half_width(zz), "y": 0.0, "z": zz, "tablet": c["id"] == target})
+        for k in d.climbing["step_bolt_legs"]:
+            x, y, z = leg_corner(d, k, g["climb_z"])
+            c = next(c for c in self.stage["circuits"] if c["side"] * x > 0)
+            out.append({"kind": "climb_sign", "circuit": c["id"], "color": g["colors"][c["id"]], "where": f"{c['id']} 側の昇塔部（ステップボルトの脚、高さ {z:g}m）",
+                        "x": x, "y": y, "z": z, "leg": k, "tablet": c["id"] == target})
+        return out
+
+    def climb_leg(self) -> int:
+        """The climbing leg (with step bolts) on the working circuit's side."""
+        d, side = self.site.design, self.circuit(self.stage["target"]["circuit"])["side"]
+        return next(k for k in d.climbing["step_bolt_legs"] if leg_corner(d, k, 1.0)[0] * side > 0)
 
     def phase(self, pid: str) -> dict:
         return by_id(self.stage["phases"], pid)
@@ -144,6 +213,8 @@ class Stats:
     min_under: float = math.inf
     flips: int = 0
     fix_fails: int = 0
+    rope_cuts: int = 0
+    left_flipped: int = 0
     peak_meter: float = 0.0
     done: bool = False
 
@@ -182,10 +253,14 @@ class Job:
         self.wind_decided = False
         self.flipped = 0  # 反転している吊金車の台数
         self.flip_s = 0.0
+        self.deployed = 0.0  # 吊金車の展開の進み（0〜1、径間のどこまで曳行したか）
+        self.wrap_s = 0.0  # 反転したまま曳行した秒数（曳行ロープが電線に巻き付いていく）
         self.rope_s = -1.0
         self.secured = False
         self.inserted = False
         self.ok_early = False
+        # 昇塔防止装置（決定54）: No.1 は鍵が掛かっている。No.2 は隣塔の班（E）が開けて先に昇っている
+        self.anti_climb = {0: "locked", 1: "open"}
         self.st.minutes += self.method["setup_min"]
         if protect:
             self.st.minutes += self.stage["protection"]["minutes"]
@@ -215,6 +290,32 @@ class Job:
         self.step = "done"
         self.note("accident", f"事故: {text}")
 
+    def trespass(self, who: str) -> str:
+        """A worker went past the barrier into the live half: alarm, then an accident (always)."""
+        if self.over:
+            return ""
+        self.note("alarm", f"警報: {who} が活線側の区域に入った")
+        self.crash(f"{who} が遮断板を越えて活線側に入った")
+        return "accident"
+
+    # 昇塔防止装置（決定54）: 鍵を開けないと昇れない。作業が終わったら元に戻す
+    def unlock(self, tower: int, who: str) -> None:
+        if self.anti_climb[tower] == "locked":
+            self.anti_climb[tower] = "open"
+            self.note("auto", f"{who} が No.{tower + 1} の昇塔防止装置の鍵を開け、扉を開いた")
+
+    def climb(self, tower: int, z: float, who: str) -> bool:
+        """Can `who` climb tower's step bolts up to height z (m above ground)? Not past a locked anti-climb device."""
+        if z > anti_climb(self.line.site.design)["z"] and self.anti_climb[tower] == "locked":
+            self.note("blocked", f"{who} は昇れない: No.{tower + 1} の昇塔防止装置に鍵が掛かっている")
+            return False
+        return True
+
+    def relock(self, tower: int, who: str) -> None:
+        if self.anti_climb[tower] == "open":
+            self.anti_climb[tower] = "locked"
+            self.note("auto", f"{who} が No.{tower + 1} の昇塔防止装置の扉を閉じ、鍵を掛けた")
+
     @property
     def over(self) -> bool:
         return bool(self.st.accident) or self.st.done
@@ -239,7 +340,7 @@ class Job:
 
     @property
     def clamp_load(self) -> float:
-        before = self.step in ("safety", "rig", "deploy", "release")
+        before = self.step in ("safety", "pilot", "deploy", "rig", "release")
         return max(0.0, self.line.c["hold_tension"] - self.tool) if before else 0.0
 
     # 見せるだけの工程（失敗しない）
@@ -248,12 +349,54 @@ class Job:
         done = self.step
         if done not in AUTO_STEPS:
             raise ValueError(done)
-        if done != "deploy":
-            self.spend(done)
+        if done == "safety":  # 昇る前に、No.1 の昇塔防止装置の鍵を開ける（決定54）
+            self.unlock(0, "作業員 A")
+        self.spend(done)
         self.note("auto", AUTO_LOG[done])
-        order = [s for s in AUTO_STEPS if s != "deploy" or self.st.method == "hanging"] + ["release"]
+        order = ["safety", "pilot", "deploy", "rig", "release"] if self.st.method == "hanging" else ["safety", "rig", "release"]
         self.step = order[order.index(done) + 1]
+        if self.step == "deploy":
+            self.gust_name, self.gust_s = "deploy", -self.stage["gusts"]["deploy"]["start_s"]
         return done
+
+    # ③ 吊金車の展開（直接操作: 押している間だけ曳行する。反転したら止めて、風の合間に戻す）
+    def placed(self) -> int:
+        """展開した吊金車の台数。"""
+        n = self.line.blocks()
+        return min(n, math.floor(self.deployed * (n + 1) + 1e-9))
+
+    def _deploy_tick(self, dt: float, hold: bool, out: list) -> None:
+        g, d = self.stage["gusts"]["deploy"], self.stage["deploy"]
+        if not self.st.flips and self.placed() and self.wind() > g["flip_wind"]:
+            self.flipped = self.st.flips = g["flips"]
+            self.note("flip", f"展開の途中、風で吊金車が{self.flipped}台反転した")
+            out.append(("flip", "風で吊金車が反転した！ 曳行を止めて、風の合間に戻す"))
+        if not hold:
+            return
+        if self.flipped and self.wind() > g["fix_max_wind"]:  # 風に振られながら引くと、曳行ロープが電線に巻き付いていく
+            self.wrap_s += dt
+            if self.wrap_s >= d["wrap_s"]:
+                self.st.rope_cuts += 1
+                self.flipped, self.wrap_s = 0, 0.0
+                self.rework("反転した吊金車を戻さずに曳行を続け、曳行ロープが電線に巻き付いて切れた（張り直し）", "rope_cut")
+                out.append(("rework", "曳行ロープが電線に巻き付いて切れた！ 張り直し"))
+            return
+        before = self.placed()
+        self.deployed = min(1.0, self.deployed + d["speed"] * dt / self.line.span)
+        if self.placed() > before:
+            out.append(("placed", f"吊金車 {self.placed()}/{self.line.blocks()}台目"))
+        if self.deployed >= 1:
+            self._finish_deploy(out)
+
+    def _finish_deploy(self, out: list) -> None:
+        self.spend("deploy")
+        self.st.left_flipped = self.flipped
+        self.note("auto", "吊金車を約30m間隔に展開し、曳行ロープを鉄塔に固定した")
+        if self.flipped:
+            self.note("flip", f"反転した吊金車を{self.flipped}台残したまま、展開を終えた")
+        self.flipped, self.gust_name = 0, ""
+        self.step = "rig"
+        out.append(("deployed", "展開が終わった ── 曳行ロープを鉄塔に固定"))
 
     # 無線
     def radio(self, cmd: str) -> None:
@@ -329,16 +472,18 @@ class Job:
 
     def fix(self) -> str:
         """反転した吊金車を1台戻す（直接操作）。"""
-        if not self.flipped:
+        if not self.flipped or self.step != "deploy":
             return "none"
-        g = self.stage["gusts"]["work"]
+        g = self.stage["gusts"]["deploy"]
         if self.wind() > g["fix_max_wind"]:
             self.spend("fix_fail")
             self.st.fix_fails += 1
             self.note("fix", f"風が {g['fix_max_wind']}m/s を超えていて、戻せなかった")
             return "windy"
         self.flipped -= 1
-        self.note("fix", f"反転した吊金車を戻した（残り {self.flipped}台）")
+        self.wrap_s = 0.0
+        self.spend("fix")
+        self.note("fix", f"宙乗り機で近づき、反転した吊金車を戻した（残り {self.flipped}台）")
         return "ok"
 
     def _sleeve_tick(self, dt: float, out: list) -> None:
@@ -351,20 +496,9 @@ class Job:
             self.wind_stop = False
             self.note("stop", "風が弱まったので作業を再開した")
             out.append(("resume", "風が弱まった ── 作業を再開"))
-        if self.method["flips"] and not self.st.flips and v > g["flip_wind"]:
-            self.flipped = self.st.flips = g["flips"]
-            self.flip_s = 0.0
-            self.note("flip", f"風で吊金車が{self.flipped}台反転した")
-            out.append(("flip", f"風で吊金車が{self.flipped}台反転した！ 風の合間に戻す"))
-        if self.flipped:
-            self.flip_s += dt
-            if self.flip_s > g["fix_limit_s"]:
-                self.crash("反転した吊金車を戻せず、電線が外れて落ちた（落線）")
-                out.append(("accident", self.st.accident))
-                return
-        if not (self.decision or self.wind_stop or self.flipped):
+        if not (self.decision or self.wind_stop):
             self.progress = min(1.0, self.progress + dt / self.stage["sleeve_s"])
-        if self.progress >= 1 and not self.flipped and self.gust_s >= gust_length(g):
+        if self.progress >= 1 and self.gust_s >= gust_length(g):
             self.spend("sleeve")
             self.note("auto", "スリーブを処理して、電線を一本ものにした")
             self._enter_mount(out)
@@ -439,9 +573,15 @@ class Job:
             self.rework("入り終わる前に「よし」を送り、隣の側で金車に入っていなかった", "unseated")
             self.neighbor = "緩め"
             return
+        if self.st.left_flipped:
+            self.crash("反転したままの吊金車に、延線ワイヤをつなぐ専用クランプ（耐張クランプ＋連繋ワイヤ）が絡んだ")
+            return
+        self.note("auto", "エンジン場とドラム場をワイヤで結んだ")
         self.st.done = True
         self.step = "done"
         self.note("done", "延線できる状態になった")
+        for k in (0, 1):  # 作業が終わって降りたら、昇塔防止装置を元に戻す
+            self.relock(k, "最後に降りた人")
 
     # 時間
     def tick(self, dt: float, hold: bool = False) -> list:
@@ -455,7 +595,9 @@ class Job:
         self._replies(dt, out)
         if self.over:
             return out
-        if self.step == "release":
+        if self.step == "deploy":
+            self._deploy_tick(dt, hold, out)
+        elif self.step == "release":
             self._release_tick(dt, hold, out)
         elif self.step == "sleeve":
             self._sleeve_tick(dt, out)
@@ -500,7 +642,10 @@ class Job:
             ["径間の下の物との離隔", "—" if mu == math.inf else f"余裕 {mu:.1f}m{'（防護あり）' if st.protect else ''}", mu >= 0 or st.protect],
             ["巻き取り（張力計の最大）", f"{st.peak_meter / 1000:.1f}kN（能力 {cap / 1000:.1f}kN）", st.peak_meter <= cap],
             ["2L との離隔（いちばん近づいた所）", "—" if mc == math.inf else f"{mc:.2f}m（安全 {lim:.1f}m）", mc >= lim],
+            ["吊金車の展開（反転を戻した）", "—" if st.method != "hanging" else f"反転 {st.flips}台・曳行ロープの切断 {st.rope_cuts}回", not st.rope_cuts and not st.left_flipped],
             ["延線金車（隣の確認）", "延線できる状態" if st.done else "未完了", st.done and not st.reworks],
+            ["昇塔防止装置（作業後に元に戻した）", "両方とも鍵を掛けた" if all(v == "locked" for v in self.anti_climb.values()) else "開いたまま",
+             st.done and all(v == "locked" for v in self.anti_climb.values())],
             ["安全違反", f"{len(st.violations)}回", not st.violations],
             ["工期", f"{st.minutes:.0f}分（目標 {self.stage['contract']['deadline_min']}分）", st.minutes <= self.stage["contract"]["deadline_min"]],
         ]

@@ -12,7 +12,7 @@ S1 搬入・仕分け → S2 把持 → S3 吊り上げ・搬送 → S4 孔合�
    → S6 ボルト挿入 → S7 締付け → S8 解放・退避 → S9 組立確認（静置・試験荷重）
 ```
 
-![結果](../outputs/demo/joint_detail_end.png)
+![結果](images/joint_detail_end.png)
 
 ---
 
