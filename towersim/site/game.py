@@ -173,6 +173,7 @@ class SiteGame(GameUI):
         for kind in M.BUNDLES:
             for i, p in enumerate(q for q in site.parts if q.kind == kind):
                 P.put(f"m_{p.id}", *S.stock_slot(p, i))
+        self._show_midpanel()
         P.put("robot0", np.array([S.YARD[0] + 5.6, S.YARD[1] - 2.0, 0.3]), S.yaw_quat(0))
         P.put("robot1", np.array([S.YARD[0] + 5.6, S.YARD[1] - 3.0, 0.3]), S.yaw_quat(0))
         P.crane(S.yaw_to(S.TOWER[:2]))
@@ -605,6 +606,7 @@ class SiteGame(GameUI):
         centre, q = S.final_pose(p)
         self._carry(p.id, centre, q, 3.0)
         self.where[p.id] = "installed"
+        self._show_midpanel()
         mis = M.misfit_mm(site.footings, p)
         if mis > M.FIT_MM:
             site.stats.rework_holes += 1
@@ -616,6 +618,15 @@ class SiteGame(GameUI):
         self.sfx.play("wrench", 0.4)
         self._pause_for(0.8)
         self._release()
+
+    def _show_midpanel(self) -> None:
+        """中マス材 (provisional K1, visual only): shown once all 4 horizontals are installed."""
+        on = all(self.where.get(h) == "installed" for h in S.HORIZONTALS)
+        for k in range(4):
+            if on:
+                self.poser.put(f"mid{k}", *S.midpanel_pose(k))
+            else:
+                self.poser.hide(f"mid{k}")
 
     # -- 要所: 主柱の吊り込み
     def _erect_leg(self, p: M.Part) -> None:
@@ -639,6 +650,7 @@ class SiteGame(GameUI):
         self._anim(0.6, lambda u: (P.put(f"m_{p.id}", centre + [0, 0, 0.35 * (1 - u)], q_final),
                                    self._set_hook(centre + [0, 0, 0.35 * (1 - u) + self._hang_height(p.id, q_final)])))
         self.where[p.id] = "installed"
+        self._show_midpanel()
         self._robot_to(0, S.TOWER + p.p1)
         self.sfx.play("clang", 0.7)
         self._toast("シノ打込み → 仮ボルト", OK_GREEN, 1.5)

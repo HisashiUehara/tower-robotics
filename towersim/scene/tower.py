@@ -43,7 +43,7 @@ class Member:
     p1: Vec
     p2: Vec
     radius: float
-    kind: str  # leg | horizontal | brace | arm | arm_web | peak
+    kind: str  # leg | horizontal | brace | midpanel | arm | arm_web | peak
     level: int  # erection level: 0 = first panel above the footing
 
 
@@ -59,6 +59,7 @@ class TowerDesign:
     arm_levels: tuple[float, ...]  # crossarm heights; one arm on each side per level
     arm_length: float  # from the waist face to the tip
     arm_post_height: float
+    top_panel_heights: tuple[float, ...]  # tops of the panels above the waist (the last one is top_leg_height)
     arm_panels: int  # crossarm panels between the tower face and the tip (verticals = panels - 1)
     radius: dict[str, float]
     members: list[Member] = field(default_factory=list)
@@ -77,19 +78,26 @@ def _corners(half: float, z: float) -> list[Vec]:
     return [(half, half, z), (-half, half, z), (-half, -half, z), (half, -half, z)]
 
 
-def _body_panel(d: TowerDesign, i: int) -> list[Member]:
-    z0 = d.body_height * i / d.panels
-    z1 = d.body_height * (i + 1) / d.panels
+def _panel(d: TowerDesign, z0: float, z1: float, leg_radius: float, level: int) -> list[Member]:
+    """One panel of the tower body: 4 legs, the 4 horizontals at its top, an X of braces on each face,
+    and the 中マス材 (provisional K1: a diamond joining the midpoints of the 4 top horizontals; visual only)."""
     lo, hi = _corners(d.half_width(z0), z0), _corners(d.half_width(z1), z1)
     r = d.radius
     out: list[Member] = []
     for k in range(4):
         n = (k + 1) % 4
-        out.append(Member(lo[k], hi[k], r["leg"], "leg", i))
-        out.append(Member(hi[k], hi[n], r["horizontal"], "horizontal", i))
-        out.append(Member(lo[k], hi[n], r["brace"], "brace", i))
-        out.append(Member(lo[n], hi[k], r["brace"], "brace", i))
+        out.append(Member(lo[k], hi[k], leg_radius, "leg", level))
+        out.append(Member(hi[k], hi[n], r["horizontal"], "horizontal", level))
+        out.append(Member(lo[k], hi[n], r["brace"], "brace", level))
+        out.append(Member(lo[n], hi[k], r["brace"], "brace", level))
+    mids = [tuple((a + b) / 2 for a, b in zip(hi[k], hi[(k + 1) % 4])) for k in range(4)]
+    out += [Member(mids[k], mids[(k + 1) % 4], r["midpanel"], "midpanel", level) for k in range(4)]
     return out
+
+
+def _body_panel(d: TowerDesign, i: int) -> list[Member]:
+    z0, z1 = d.body_height * i / d.panels, d.body_height * (i + 1) / d.panels
+    return _panel(d, z0, z1, d.radius["leg"], i)
 
 
 def _arm(d: TowerDesign, z: float, sx: float, level: int) -> list[Member]:
@@ -137,8 +145,8 @@ def _arm_lattice(d: TowerDesign, h: float, tip: Vec, post_top: Vec, level: int) 
 def _top_section(d: TowerDesign) -> list[Member]:
     level = d.panels
     top = _corners(d.half_width(d.top_leg_height), d.top_leg_height)
-    body = _corners(d.half_width(d.body_height), d.body_height)
-    out = [Member(body[k], top[k], d.radius["top_leg"], "leg", level) for k in range(4)]
+    zs = (d.body_height, *d.top_panel_heights)
+    out = [m for z0, z1 in zip(zs, zs[1:]) for m in _panel(d, z0, z1, d.radius["top_leg"], level)]
     for z in d.arm_levels:
         for sx in (1.0, -1.0):
             out += _arm(d, z, sx, level)
@@ -149,6 +157,7 @@ def _top_section(d: TowerDesign) -> list[Member]:
 def design_from_spec(spec: dict, **overrides) -> TowerDesign:
     dims = {**spec["dimensions"], **overrides}
     dims["arm_levels"] = tuple(dims["arm_levels"])
+    dims["top_panel_heights"] = tuple(dims["top_panel_heights"])
     return TowerDesign(**dims, radius=dict(spec["member_radius"]))
 
 

@@ -1,7 +1,7 @@
 // 延線の現場の3D表示（three.js、z が上）。地形・地物・鉄塔4基・線・機械・人・ドローンを描く。
 // 見た目だけ。結果は stringing-model.mjs のルールで決まる。
 import * as T from 'three';
-import {angleTowerMesh, midPanelMembers} from './tower3d.mjs';
+import {angleTowerMesh} from './tower3d.mjs';
 import {pointInPoly} from './stringing-model.mjs';
 
 const Y = new T.Vector3(0, 1, 0);
@@ -111,8 +111,8 @@ export class StringingView {
   }
 
   #towers() {
-    // 山形鋼の鉄塔（決定51）: 設計の部材に、見た目だけの中マス材を足す。腕金は線に直角へ90°回して置く
-    const members = [...this.site.design.members, ...midPanelMembers(this.site.design.members)];
+    // 山形鋼の鉄塔（決定51）: 設計の部材（中マス材も設計に入っている）。腕金は線に直角へ90°回して置く
+    const members = this.site.design.members;
     const towers = this.site.towers.map(t => {
       const z0 = this.ground(t.x, t.y);
       return {at: p => [t.x - p[1], t.y + p[0], z0 + p[2]], axis: [t.x, t.y]};

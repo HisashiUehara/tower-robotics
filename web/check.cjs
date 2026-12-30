@@ -351,7 +351,9 @@ async function controls(browser) {
   console.log('controls: 視点・一時停止・中断 OK');
 }
 
-(async () => {
+module.exports = {harness, playUntil};
+
+if (require.main === module) (async () => {
   if (shots) mkdirSync(shots, {recursive: true});
   const args = process.env.TOWER_SOFTWARE_GL ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : [];
   const browser = await chromium.launch({executablePath: process.env.TOWER_CHROMIUM || undefined, headless: true, args});

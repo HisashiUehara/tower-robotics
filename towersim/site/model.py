@@ -62,6 +62,13 @@ def level1_parts() -> list[Part]:
     return legs + hs + ds
 
 
+def level1_midpanel() -> list[tuple[np.ndarray, np.ndarray]]:
+    """The first panel's 中マス材 (provisional K1, visual only, not a part to erect): the design's
+    diamond joining the midpoints of the 4 horizontals. Shown once all 4 horizontals are installed."""
+    ms = [m for m in build_design().members if m.level == 0 and m.kind == "midpanel"]
+    return [(np.array(m.p1), np.array(m.p2)) for m in ms]
+
+
 def corner(k: int) -> np.ndarray:
     sx, sy = [(1, 1), (-1, 1), (-1, -1), (1, -1)][k]
     return np.array([sx * BASE / 2, sy * BASE / 2])

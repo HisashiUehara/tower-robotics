@@ -1,26 +1,9 @@
 // 鉄塔の3D（決定51）。部材を山形鋼（L形）で描く: 主柱材（ポスト）・水平材・斜材・腕金・中マス材。延線・張替で共通に使う。
-// 設計（tower-design.mjs）は PC版と同じ部材の一覧のまま変えない。中マス材は見た目だけ足す（仮決め: 各段の水平材の中点を結ぶ菱形）。
+// 部材の一覧は設計（tower-design.mjs、PC版と同じ）のまま描く。中マス材も設計に入っている（仮決め K1）。
 // 向き: 鉄塔の設計は x = 腕金の向き。ゲームの世界では at(p) で回して置く（呼ぶ側が渡す）。
 import * as T from 'three';
 
 export const GALVANIZED = 0xa7adb3; // 溶融亜鉛めっきの灰色
-
-/** 中マス材（見た目だけ）: 水平材が4本そろった段ごとに、隣り合う水平材の中点を結ぶ。 */
-export function midPanelMembers(members) {
-  const levels = new Map();
-  for (const m of members) if (m.kind === 'horizontal') {
-    const z = Math.round(m.p1[2] * 100) / 100;
-    if (!levels.has(z)) levels.set(z, []);
-    levels.get(z).push(m);
-  }
-  const out = [];
-  for (const hs of levels.values()) {
-    if (hs.length !== 4) continue;
-    const mids = hs.map(m => m.p1.map((v, i) => (v + m.p2[i]) / 2));
-    mids.forEach((p, i) => out.push({kind: 'midpanel', p1: p, p2: mids[(i + 1) % 4], radius: hs[i].radius * .8}));
-  }
-  return out;
-}
 
 const v3 = (a) => new T.Vector3(...a);
 

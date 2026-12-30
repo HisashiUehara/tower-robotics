@@ -77,6 +77,7 @@ class SiteGame {
   constructor(view, hud, input, sfx) {
     Object.assign(this, {view, hud, input, sfx, last: performance.now(), dt: 0, wall: 0, fast: false});
     this.shot = [[11, 3, 5], 46, 200, -16];
+    window.assembly = this; // ブラウザ通しテストが画面の部材を数える
   }
 
   async run() {
@@ -121,6 +122,12 @@ class SiteGame {
     await this.result();
   }
 
+  /** 中マス材（仮決め K1、見た目だけ）: 水平材4本が取り付いたら出す（scene.py の midpanel_pose と同じ）。 */
+  showMidpanel() {
+    const on = this.view.horizontals.every(id => this.where.get(id) === 'installed');
+    for (let k = 0; k < 4; k++) on ? this.view.put(`mid${k}`, ...this.view.midpanel(k)) : this.view.hide(`mid${k}`);
+  }
+
   /** 現場を初期状態に戻す。done なら1段目が完成した姿（タイトル用）。 */
   newSite(done = false) {
     const site = this.site = new M.Site(), {view} = this;
@@ -135,6 +142,7 @@ class SiteGame {
       view.put(`footing${k}`, c.setZ(done ? 0 : -.4));
     }
     for (const p of site.parts) view.put(`m_${p.id}`, ...(done ? view.final(p.id) : view.stock(p.id)));
+    this.showMidpanel();
     this.parkRobots();
     this.setHook(view.tower.clone().setZ(view.tip().z - 12));
     this.placeVehicles(new M.Logistics([]));
@@ -481,6 +489,7 @@ class SiteGame {
     } else p.wrong = hooked !== p.id;
     await this.carry(p.id, ...this.view.final(p.id), 3);
     this.where.set(p.id, 'installed');
+    this.showMidpanel();
     const misfit = site.misfit(p);
     if (misfit > M.FIT_MM) {
       st.reworkHoles++;
@@ -515,6 +524,7 @@ class SiteGame {
       this.setHook(at.add(up(this.hangHeight(p.id, qFinal))));
     });
     this.where.set(p.id, 'installed');
+    this.showMidpanel();
     this.robotTo(0, this.end(p, 0));
     this.sfx.play('clang', .7);
     this.toast('シノ打込み → 仮ボルト', 'ok', 1.5);

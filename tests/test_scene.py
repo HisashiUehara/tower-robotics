@@ -65,7 +65,8 @@ def test_tower_has_six_crossarms_three_per_side():
     tips = {(m.p2[0], m.p2[2]) for m in d.members if m.kind == "arm" and abs(m.p2[0]) > d.waist_width}
     assert len(tips) == 6
     assert sorted(z for x, z in tips if x > 0) == sorted(z for x, z in tips if x < 0) == list(d.arm_levels)
-    assert len(d.members) == 128 + 6 * 18  # each arm: 3 panel points x (2 verticals + strut), 3 panels x 3 diagonals
+    # 10 panels x (4 legs + 4 horizontals + 8 braces + 4 midpanel), 6 arms x (4 + 18 web), 4 peak members
+    assert len(d.members) == 10 * 20 + 6 * 22 + 4
 
 
 def test_crossarm_web_joins_the_hanger_to_the_chords():
@@ -85,7 +86,8 @@ def test_crossarm_roots_sit_on_the_top_section_legs():
     """Each arm's chord roots lie on a leg, its post root on the face between two legs."""
     d = build_design()
     legs = [m for m in d.members if m.kind == "leg" and m.level == d.panels]
-    faces = [(legs[k], legs[(k + 1) % 4]) for k in range(4)]
+    by_panel = [legs[i:i + 4] for i in range(0, len(legs), 4)]
+    faces = [(p[k], p[(k + 1) % 4]) for p in by_panel for k in range(4)]
     for m in (m for m in d.members if m.kind == "arm"):
         root = m.p1
         if abs(root[1]) > 1e-9:  # chord: starts at a leg
@@ -105,3 +107,81 @@ def test_tower_numbers_come_from_the_stage_json():
     d = build_design(spec)
     assert d.panels == 4 and len([m for m in d.members if m.kind == "arm"]) == 8
     assert load_spec()["dimensions"]["panels"] == 6  # the file itself is untouched
+
+
+# ---------------------------------------------------------------- every panel, every face
+FACE_SIGNS = [(1, 1), (-1, 1), (-1, -1), (1, -1)]  # corner k; face k lies between corners k and k+1
+
+
+def panel_audit(segs, tol=0.05):
+    """Count members per panel and face from the geometry alone (no member kinds): the same rules as
+    web/tower-audit.mjs. Returns {(panel, face): {"legs", "horizontals", "braces", "midpanels"}}."""
+    segs = [(np.asarray(a, float), np.asarray(b, float)) for a, b in segs]
+
+    def corner(p):
+        if abs(abs(p[0]) - abs(p[1])) > tol or abs(p[0]) < 0.3:
+            return None
+        return FACE_SIGNS.index((int(np.sign(p[0])), int(np.sign(p[1]))))
+
+    is_leg = lambda a, b: corner(a) is not None and corner(a) == corner(b) and abs(a[2] - b[2]) > tol
+    legs = [(a, b) for a, b in segs if is_leg(a, b)]
+    bands = sorted({(round(min(a[2], b[2]), 2), round(max(a[2], b[2]), 2)) for a, b in legs})
+    pos = sorted([(a, b) if a[2] < b[2] else (b, a) for a, b in legs if corner(a) == 0], key=lambda s: s[0][2])
+
+    def half(z):
+        a, b = next(((a, b) for a, b in pos if a[2] - 1e-6 <= z <= b[2] + 1e-6), pos[0] if z < pos[0][0][2] else pos[-1])
+        return a[0] + (b[0] - a[0]) * (z - a[2]) / (b[2] - a[2])
+
+    def faces(p):
+        h = half(p[2])
+        if abs(p[0]) > h + tol or abs(p[1]) > h + tol:
+            return []
+        return [f for f, on in enumerate((abs(p[1] - h) < tol, abs(p[0] + h) < tol, abs(p[1] + h) < tol, abs(p[0] - h) < tol)) if on]
+
+    def face_mid(p):
+        f = faces(p)
+        return len(f) == 1 and abs(p[0] if f[0] % 2 == 0 else p[1]) < tol
+
+    out = {(i, f): {"legs": 0, "horizontals": 0, "braces": 0, "midpanels": 0} for i in range(len(bands)) for f in range(4)}
+    top = lambda z: next((i for i, (lo, hi) in enumerate(bands) if abs(hi - z) < tol), None)
+    for a, b in segs:
+        z0, z1 = sorted((a[2], b[2]))
+        fa, fb = faces(a), faces(b)
+        shared = [f for f in fa if f in fb]
+        if is_leg(a, b):
+            i = next(i for i, (lo, hi) in enumerate(bands) if abs(lo - z0) < tol and abs(hi - z1) < tol)
+            k = corner(a)
+            for f in (k, (k + 3) % 4):
+                out[i, f]["legs"] += 1
+        elif len(fa) == 2 and len(fb) == 2 and len(shared) == 1:
+            if abs(z1 - z0) < tol:
+                i = top(z1)
+                if i is not None:
+                    out[i, shared[0]]["horizontals"] += 1
+            else:
+                i = next((i for i, (lo, hi) in enumerate(bands) if lo < (z0 + z1) / 2 < hi and abs(hi - z1) < tol), None)
+                if i is not None:
+                    out[i, shared[0]]["braces"] += 1
+        elif abs(z1 - z0) < tol and face_mid(a) and face_mid(b) and fa[0] != fb[0]:
+            i = top(z1)
+            if i is not None:
+                for f in (fa[0], fb[0]):
+                    out[i, f]["midpanels"] += 1
+    return bands, out
+
+
+def test_every_panel_face_has_horizontals_braces_and_midpanel_members():
+    """Leg to peak: no panel face may be left with only its legs (the top section once was)."""
+    d = build_design()
+    bands, audit = panel_audit([(m.p1, m.p2) for m in d.members])
+    assert bands[0][0] == 0 and bands[-1][1] == d.top_leg_height and len(bands) == d.panels + len(d.top_panel_heights)
+    lacking = [(i, f, key) for (i, f), n in audit.items() for key, v in n.items() if v < 1]
+    assert lacking == []
+
+
+def test_panel_audit_catches_a_missing_brace():
+    d = build_design()
+    top = d.top_panel_heights[-1]
+    segs = [(m.p1, m.p2) for m in d.members if not (m.kind == "brace" and max(m.p1[2], m.p2[2]) == top)]
+    _, audit = panel_audit(segs)
+    assert {f for (i, f), n in audit.items() if n["braces"] == 0} == {0, 1, 2, 3}

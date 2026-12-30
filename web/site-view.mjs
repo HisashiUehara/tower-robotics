@@ -150,6 +150,7 @@ export async function loadSiteView(canvas) {
       node.position.set(...pos); node.quaternion.set(...quat);
       node.castShadow = kind !== 'hfield' && !(kind === 'box' && Math.min(...size) < .011);
       node.receiveShadow = true;
+      node.userData = {body: name, kind, material: mat};
       g.add(node);
     }
   }
@@ -193,9 +194,12 @@ export async function loadSiteView(canvas) {
   let width = 0, height = 0, frames = 0, slow = 0, shadowEvery = 1;
 
   return {
+    scene,
     tower: new T.Vector3(...data.tower),
     crane0: CRANE,
     stub: k => toPose(data.stubs[k]),
+    midpanel: k => toPose(data.midpanel[k]),
+    horizontals: data.horizontals,
     stock: id => toPose(data.slots[id][0]),
     yard: id => toPose(data.slots[id][1]),
     final: id => toPose(data.slots[id][2]),

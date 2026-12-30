@@ -12,12 +12,14 @@
     "arm_levels": [32.0, 38.0, 44.0],
     "arm_length": 6.0,
     "arm_post_height": 1.5,
+    "top_panel_heights": [32.0, 38.0, 44.0, 46.0],
     "arm_panels": 4
   },
   "member_radius": {
     "leg": 0.11,
     "horizontal": 0.06,
     "brace": 0.045,
+    "midpanel": 0.048,
     "top_leg": 0.09,
     "arm_chord": 0.05,
     "arm_web": 0.04,
