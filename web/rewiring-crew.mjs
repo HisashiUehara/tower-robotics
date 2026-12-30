@@ -5,6 +5,7 @@
 // 電線へは電線梯子で移る（決定48）。宙乗りは宙乗り機で（Q15）。
 import {Vector3 as V3} from 'three';
 import {Crew} from './crew-director.mjs';
+import {legCorner} from './tower-design.mjs';
 import {ENGINE, LEVER_AT} from './rewiring-view.mjs';
 
 const SLEEVE_AT = 60, ROPE_AT = 45, LEVER = `line:${LEVER_AT + .6}:w`; // スリーブの所・振れ止めロープを取る所・レバーの所（No.1 から m）
@@ -19,7 +20,19 @@ export class RewiringCrew {
     this.crew = new Crew(view.scene, factory, name => this.where(name), (x, y) => view.site.ground(x, y), layer);
     this.s = null; // 3D表示に渡す様子（電線の位置を解くのに使う）
     this.flags = {};
+    this.job = null; // ルール（昇塔防止装置の鍵）。画面が毎フレーム入れる
+    // 昇塔防止装置（決定54）: 鍵が掛かっている間は、その高さより上へは昇れない（その下で止まって待つ）
+    this.crew.gate = (m, a, b) => {
+      if (!this.job || b[2] <= a[2]) return null;
+      const k = this.#towerOf(a), g = this.view.site.ground(this.line.site.towers[k].x, this.line.site.towers[k].y), z = this.view.gear.device.z;
+      if (b[2] - g <= z || a[2] - g > z + .5) return null;
+      if (this.job.anti_climb[k] !== 'locked') return null;
+      if (!m.blockedNoted) { m.blockedNoted = true; this.job.climb(k, b[2] - g, `作業員 ${m.id}`); }
+      return g + z - .9;
+    };
   }
+
+  #towerOf(p) { const ts = this.line.site.towers; return Math.hypot(ts[1].x - p[0], ts[1].y - p[1]) < Math.hypot(ts[0].x - p[0], ts[0].y - p[1]) ? 1 : 0; }
 
   // ---------------------------------------------------------------- 場所
   /** 場所の名前 → {p, face, line}。tip0/tip1 = 腕金の先、root0 = 腕金の付け根、top0 = 腕金の下の塔体、foot0 = 塔の足元、line:60 = 電線の上（No.1 から 60m）。 */
@@ -40,7 +53,7 @@ export class RewiringCrew {
     const across = name.match(/^trespass([01]):([\d.]+)$/); // 見学の試し: 同じ面の、活線側の主柱材（遮断板の先）
     if (across) { const p = this.legPoint(Number(across[1]), Number(across[2]), .35), t = this.line.site.towers[Number(across[1])]; return {p: [p[0], 2 * t.y - p[1], p[2]], face: [0, -this.work]}; }
     const leg = name.match(/^leg([01]):([\d.]+)$/);
-    if (leg) return {p: this.legPoint(Number(leg[1]), Number(leg[2]), .35), face: [-(leg[1] === '1' ? -1 : 1), -this.work]};
+    if (leg) { const k = Number(leg[1]), p = this.legPoint(k, Number(leg[2]), .35), t = this.line.site.towers[k]; return {p, face: [t.x - p[0], t.y - p[1]]}; }
     if (name === 'ladder0') return {p: this.view.ladderEnds(this.s).base, face: [1, 0]};
     if (name === 'hook0') return {p: this.view.ladderEnds(this.s).hook, face: [1, 0], line: true};
     if (name === 'cart') { // 展開中の宙乗り機の所（電線梯子の先より手前には戻らない）
@@ -61,17 +74,18 @@ export class RewiringCrew {
   /** 作業側の回線の向き（世界の y の符号。1L なら +1）。 */
   get work() { return this.line.circuit(this.line.stage.target.circuit).side; }
 
-  /** 昇る主柱材（作業側、No.1 なら +x 寄り）の、地面から z m の所。off = 外へ離す m（足を掛ける所）。 */
+  /** 昇る主柱材（決定54: 作業側の回線の側にある、ステップボルトの付いた脚）の、地面から z m の所。off = 外へ離す m（足を掛ける所）。 */
   legPoint(k, z, off = 0) {
-    const t = this.line.site.towers[k], d = this.line.site.design, inward = k === 0 ? 1 : -1, h = d.halfWidth(z) + off;
-    return [t.x + inward * h, t.y + this.work * h, this.view.site.ground(t.x, t.y) + z];
+    const t = this.line.site.towers[k], d = this.line.site.design, [x, y] = legCorner(d, this.line.climbLeg(), z), f = (Math.hypot(x, y) + off * Math.SQRT2) / Math.hypot(x, y);
+    return [t.x - y * f, t.y + x * f, this.view.site.ground(t.x, t.y) + z];
   }
 
-  /** 主柱材を昇る仕事（脚の折れ目で一度区切る。昇りながら早送り）。 */
-  #climb(k, say) {
-    const d = this.line.site.design, top = this.#armRel(k) - 1.6;
-    return [{move: 'walk', to: `leg${k}:0`, say: '鉄塔へ'}, {move: 'climb', to: `leg${k}:${d.top_leg_height}`, say},
-      {move: 'climb', to: `leg${k}:${top}`, say}, {move: 'climb', to: `top${k}`, say: '塔体の中へ'}];
+  /** 主柱材のステップボルトを昇る仕事（脚の折れ目で一度区切る。昇りながら早送り）。opener は、昇る前に昇塔防止装置の鍵を開ける人。 */
+  #climb(k, say, opener) {
+    const d = this.line.site.design, top = this.#armRel(k) - 1.6, ac = this.view.gear.device;
+    const open = opener ? [{act: 'work', sec: 3, say: '昇塔防止装置の鍵を開け、扉を開く', done: () => this.job?.unlock(k, `作業員 ${opener}`)}] : [];
+    return [{move: 'walk', to: `leg${k}:0`, say: '鉄塔へ'}, ...open, {move: 'climb', to: `leg${k}:${ac.z - .9}`, say: 'ステップボルトを昇る', noHook: true},
+      {move: 'climb', to: `leg${k}:${d.top_leg_height}`, say}, {move: 'climb', to: `leg${k}:${top}`, say}, {move: 'climb', to: `top${k}`, say: '塔体の中へ'}];
   }
 
   #armRel(k) { const P = this.line.point(k, ...this.view.tgt); return P[2] + this.line.c.drop - this.view.site.ground(this.line.site.towers[k].x, this.line.site.towers[k].y); }
@@ -94,11 +108,11 @@ export class RewiringCrew {
   show(step) {
     const cr = this.crew;
     if (step === 'safety') {
-      cr.plan('A', [...this.#climb(0, '主柱材を昇る（早送り）'), {move: 'climb', to: 'root0', say: '腕金へ'},
+      cr.plan('A', [...this.#climb(0, 'ステップボルトを昇る（早送り）', 'A'), {move: 'climb', to: 'root0', say: '腕金へ'},
         {move: 'walk', to: 'tip0', say: '腕金の先へ'},
         {act: 'detect', sec: 3.2, say: '検電器を当てる', done: () => { this.flags.detected = true; }},
         {act: 'earth', sec: 3, say: '接地線を付ける', done: () => { this.flags.earth = true; }}]);
-      cr.plan('B', [{act: 'idle', sec: 3, say: '待機'}, ...this.#climb(0, '主柱材を昇る（早送り）'),
+      cr.plan('B', [{act: 'idle', sec: 3, say: '待機'}, ...this.#climb(0, 'ステップボルトを昇る（早送り）'),
         {move: 'climb', to: 'root0', say: '腕金へ'}, {act: 'idle', sec: .5, say: '付け根で待機'}]);
       cr.plan('C', [{move: 'walk', to: 'engine', say: 'エンジンへ'}, {act: 'idle', sec: 1, say: 'エンジンの準備'}]);
       this.detectorOn = true;

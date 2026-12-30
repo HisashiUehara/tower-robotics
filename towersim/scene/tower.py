@@ -14,6 +14,8 @@ assets/stages/towers/standard_50m.json, so a stage can be swapped without code.
 
 from __future__ import annotations
 
+import math
+
 import json
 from dataclasses import dataclass, field
 from functools import lru_cache
@@ -43,7 +45,7 @@ class Member:
     p1: Vec
     p2: Vec
     radius: float
-    kind: str  # leg | horizontal | brace | midpanel | arm | arm_web | peak
+    kind: str  # leg | horizontal | brace | midpanel | arm | arm_web | peak (the peak legs) | gw_arm
     level: int  # erection level: 0 = first panel above the footing
 
 
@@ -60,9 +62,14 @@ class TowerDesign:
     arm_length: float  # from the waist face to the tip
     arm_post_height: float
     top_panel_heights: tuple[float, ...]  # tops of the panels above the waist (the last one is top_leg_height)
+    peak_panel_heights: tuple[float, ...]  # tops of the peak (地線支持部) panels; the last one is peak_height
+    peak_top_width: float  # leg spacing at the very top
+    gw_arm_length: float  # 地線腕金: from the peak face to the ground-wire point
+    gw_arm_panels: int
     arm_panels: int  # crossarm panels between the tower face and the tip (verticals = panels - 1)
     radius: dict[str, float]
     members: list[Member] = field(default_factory=list)
+    climbing: dict = field(default_factory=dict)  # 昇降設備: step bolts and the anti-climb device (決定54)
 
     def half_width(self, z: float) -> float:
         """Half the leg spacing at height z: the body tapers to the waist, the top section beyond it."""
@@ -70,8 +77,12 @@ class TowerDesign:
             t = max(z / self.body_height, 0.0)
             return 0.5 * (self.base_width + (self.waist_width - self.base_width) * t)
         hw = self.waist_width / 2
-        t = min((z - self.body_height) / (self.top_leg_height - self.body_height), 1.0)
-        return hw * (1.0 + (self.top_width_ratio - 1.0) * t)
+        if z <= self.top_leg_height:
+            t = (z - self.body_height) / (self.top_leg_height - self.body_height)
+            return hw * (1.0 + (self.top_width_ratio - 1.0) * t)
+        # 地線支持部（頂部）: the legs go on up, tapering to peak_top_width at peak_height
+        h0, t = hw * self.top_width_ratio, min((z - self.top_leg_height) / (self.peak_height - self.top_leg_height), 1.0)
+        return h0 + (self.peak_top_width / 2 - h0) * t
 
 
 def _corners(half: float, z: float) -> list[Vec]:
@@ -144,13 +155,32 @@ def _arm_lattice(d: TowerDesign, h: float, tip: Vec, post_top: Vec, level: int) 
 
 def _top_section(d: TowerDesign) -> list[Member]:
     level = d.panels
-    top = _corners(d.half_width(d.top_leg_height), d.top_leg_height)
     zs = (d.body_height, *d.top_panel_heights)
     out = [m for z0, z1 in zip(zs, zs[1:]) for m in _panel(d, z0, z1, d.radius["top_leg"], level)]
     for z in d.arm_levels:
         for sx in (1.0, -1.0):
             out += _arm(d, z, sx, level)
-    out += [Member(top[k], (0.0, 0.0, d.peak_height), d.radius["peak"], "peak", level) for k in range(4)]
+    zs = (d.top_leg_height, *d.peak_panel_heights)
+    for z0, z1 in zip(zs, zs[1:]):
+        out += [m if m.kind != "leg" else Member(m.p1, m.p2, m.radius, "peak", level) for m in _panel(d, z0, z1, d.radius["peak"], level)]
+    for sx in (1.0, -1.0):
+        out += _gw_arm(d, sx, level)
+    return out
+
+
+def _gw_arm(d: TowerDesign, sx: float, level: int) -> list[Member]:
+    """地線腕金 at the top (provisional K29): a flat truss from the two peak corners on that face out to the
+    ground-wire point — 2 chords, a strut across at each panel point and a diagonal in each panel."""
+    z, h, n, r = d.peak_height, d.half_width(d.peak_height), d.gw_arm_panels, d.radius["gw_arm"]
+    tip = (sx * (h + d.gw_arm_length), 0.0, z)
+
+    def chord(i: int, side: float) -> Vec:
+        t = i / n
+        return (sx * (h + d.gw_arm_length * t), side * h * (1 - t), z)
+
+    out = [Member(chord(0, side), tip, r, "gw_arm", level) for side in (1.0, -1.0)]
+    out += [Member(chord(i, 1.0), chord(i, -1.0), r, "gw_arm", level) for i in range(1, n)]
+    out += [Member(chord(i, 1.0 if i % 2 == 0 else -1.0), chord(i + 1, -1.0 if i % 2 == 0 else 1.0), r, "gw_arm", level) for i in range(n - 1)]
     return out
 
 
@@ -158,7 +188,8 @@ def design_from_spec(spec: dict, **overrides) -> TowerDesign:
     dims = {**spec["dimensions"], **overrides}
     dims["arm_levels"] = tuple(dims["arm_levels"])
     dims["top_panel_heights"] = tuple(dims["top_panel_heights"])
-    return TowerDesign(**dims, radius=dict(spec["member_radius"]))
+    dims["peak_panel_heights"] = tuple(dims["peak_panel_heights"])
+    return TowerDesign(**dims, radius=dict(spec["member_radius"]), climbing=dict(spec.get("climbing", {})))
 
 
 def build_design(spec: dict | None = None, **overrides) -> TowerDesign:
@@ -167,6 +198,51 @@ def build_design(spec: dict | None = None, **overrides) -> TowerDesign:
         d.members.extend(_body_panel(d, i))
     d.members.extend(_top_section(d))
     return d
+
+
+CORNER_SIGNS = ((1, 1), (-1, 1), (-1, -1), (1, -1))  # corner k of the square; face k lies between corners k and k+1
+
+
+def leg_corner(d: TowerDesign, k: int, z: float) -> Vec:
+    sx, sy = CORNER_SIGNS[k]
+    h = d.half_width(z)
+    return (sx * h, sy * h, z)
+
+
+def step_bolts(d: TowerDesign) -> list[dict]:
+    """ステップボルト: on each climbing leg, one every `pitch` m from `from` up to just below the top of the peak legs,
+    on the two flanges in turn (2 staggered rows). Each sticks straight out of its flange, away from the tower.
+    flange "x" lies in the ±x face (the bolt points along x), "y" in the ±y face."""
+    c = d.climbing
+    out = []
+    n = int(math.floor((d.peak_height - c["top_gap"] - c["from"]) / c["pitch"] + 1e-9)) + 1
+    for k in c["step_bolt_legs"]:
+        sx, sy = CORNER_SIGNS[k]
+        for i in range(n):
+            z = round(c["from"] + i * c["pitch"], 6)
+            h, inset, length = d.half_width(z), c["flange_inset"], c["bolt_length"]
+            if i % 2 == 0:
+                p1, p2, flange = (sx * h, sy * (h - inset), z), (sx * (h + length), sy * (h - inset), z), "x"
+            else:
+                p1, p2, flange = (sx * (h - inset), sy * h, z), (sx * (h - inset), sy * (h + length), z), "y"
+            out.append({"leg": k, "z": z, "flange": flange, "p1": p1, "p2": p2})
+    return out
+
+
+def anti_climb(d: TowerDesign) -> dict:
+    """昇塔防止装置 (after JP2539514Y2): a mesh skirt around all 4 legs at height z, sloping up outwards (the outer edge
+    `rise` higher, `reach` out), on a frame of horizontal beams banded to the legs. Beside each climbing leg, the
+    `gate_width` of skirt nearest the leg on each of its two faces is a gate hinged on its inner edge, padlocked."""
+    a = d.climbing["anti_climb"]
+    z, h = a["z"], d.half_width(a["z"])
+    inner = [leg_corner(d, k, z) for k in range(4)]
+    outer = [(sx * (h + a["reach"]), sy * (h + a["reach"]), z + a["rise"]) for sx, sy in CORNER_SIGNS]
+    gates = []
+    for k in d.climbing["step_bolt_legs"]:
+        for f in (k, (k + 3) % 4):  # the two faces that meet at corner k
+            gates.append({"leg": k, "face": f})
+    return {"z": z, "top": z + a["rise"], "inner": inner, "outer": outer, "gates": gates, "gate_width": a["gate_width"],
+            "lock": a["lock"]}
 
 
 def to_shapescript(d: TowerDesign) -> str:

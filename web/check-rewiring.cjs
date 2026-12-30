@@ -114,8 +114,20 @@ async function run(browser, name, plan, {width = 1280, height = 720, touch = fal
     await snap(`${i + 1}-${mode}`);
   }
   const result = await page.evaluate(() => ({
-    rank: document.querySelector('.stamp')?.textContent, text: document.querySelector('#panel').textContent, log: window.playLog
+    rank: document.querySelector('.stamp')?.textContent, text: document.querySelector('#panel').textContent, log: window.playLog,
+    locks: window.rewiring.job ? {...window.rewiring.job.anti_climb} : null, done: window.rewiring.job?.st.done,
+    hook: (() => { // 電線梯子のフック（決定56）: 3D の形で、内側のいちばん上が電線の中心より上、口が下向き
+      const v = window.rewiring.view, mesh = v.ladder?.getObjectByName('ladderHook');
+      if (!mesh || !v.ladderTop) return null;
+      v.ladder.updateMatrixWorld(true);
+      const pos = mesh.geometry.attributes.position, p = new mesh.position.constructor();
+      let top = -Infinity;
+      for (let i = 0; i < pos.count; i++) { p.fromBufferAttribute(pos, i).applyMatrix4(mesh.matrixWorld); top = Math.max(top, p.z); }
+      return {top, wire: v.ladderTop[2]};
+    })()
   }));
+  if (result.hook) assert.ok(result.hook.top - 2 * .012 > result.hook.wire, `${name}: フックの内側のいちばん上が電線の中心より下 ${JSON.stringify(result.hook)}`);
+  if (result.done) assert.deepEqual(result.locks, {0: 'locked', 1: 'locked'}, `${name}: 作業後に昇塔防止装置を元に戻していない`);
   assert.deepEqual(errors, [], `${name}: エラー`);
   assert.deepEqual(external, [], `${name}: 外部への通信はしない`);
   assert.deepEqual(result.log.hidden, [], `${name}: 隠れた操作`);
@@ -175,13 +187,31 @@ async function barrier(browser) {
     assert.equal(before.live, live);
     assert.notEqual(before.target, live, '作業する回線は活線でない方');
     assert.equal(before.accident, '', '見ているだけでは事故にならない');
+    // 決定55: 塔体の遮断ネットはない。回線標識板（腕金の下 6・昇塔部 2）×2基、止めている回線の板にタブレット
+    const marks = await page.evaluate(() => {
+      const v = window.rewiring.view, names = v.signBoards.children.map(o => o.name), count = n => names.filter(x => x === n).length;
+      return {circuit: count('circuit_sign'), climb: count('climb_sign'), tablet: count('tablet'), nets: v.barriers.children.filter(o => o.material?.color?.getHex() === 0xff6a2a).length,
+        bolts: v.gear.bolts.count, gates: v.gear.gates.map(g => g.length)};
+    });
+    assert.deepEqual([marks.circuit, marks.climb, marks.tablet, marks.nets], [12, 4, 8, 0], JSON.stringify(marks));
+    assert.equal(marks.bolts, 248 * 2);
+    // 決定54: 鍵を開けずに昇ろうとすると、昇塔防止装置の下で止まる
+    await page.keyboard.press('u');
+    await page.waitForFunction(() => window.rewiring.job.log.some(l => l[1] === 'blocked'), null, {timeout: 90000});
+    await page.waitForTimeout(1500);
+    const held = await page.evaluate(() => {
+      const r = window.rewiring, m = r.rc.crew.members.A, t = r.line.site.towers[0];
+      return {z: m.pos.z - r.view.ground(t.x, t.y), device: r.view.gear.device.z, open: r.view.gear.gateOpen(0), lock: r.job.anti_climb[0]};
+    });
+    assert.ok(held.z < held.device && held.lock === 'locked' && held.open === 0, `鍵を開けずに昇れてしまった ${JSON.stringify(held)}`);
     await page.keyboard.press('t');
     await page.waitForFunction(() => window.rewiring.mode === 'accident', null, {timeout: 90000});
     const after = await page.evaluate(() => ({accident: window.rewiring.job.st.accident, kinds: window.rewiring.job.log.slice(-2).map(l => l[1]), who: window.rewiring.trespasser}));
     assert.match(after.accident, /遮断板を越えて活線側に入った/);
     assert.deepEqual(after.kinds, ['alarm', 'accident'], '警報のあと事故');
+    assert.equal(await page.evaluate(() => window.rewiring.job.anti_climb[0]), 'open', '鍵を開けてから昇った');
     await page.waitForFunction(() => window.rewiring.mode === 'seemenu', null, {timeout: 30000});
-    out.push(`活線 ${live}: 作業員 ${after.who} が入って事故`);
+    out.push(`活線 ${live}: 鍵なしでは ${held.z.toFixed(1)}m で止まる・鍵を開けて昇った作業員 ${after.who} が入って事故`);
   }
   assert.deepEqual(errors, [], '遮断板: エラー');
   await page.close();

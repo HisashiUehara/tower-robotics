@@ -45,6 +45,40 @@ export function auditTower(segs, tol = .05) {
   return {bands, rows, other};
 }
 
+/**
+ * 腕金（電線の腕金と、頂部の地線腕金）ごとの部材の数。塔体の外へ出る部材を、腕の高さ（いちばん低い端）と向き（±x）でまとめる。
+ * 主材 = 腕の先（いちばん遠い点）に届く部材。水平材 = x に沿わない横の部材（y の向き）。斜材 = それ以外で、x にも y か z にも傾く部材。
+ */
+export function auditArms(segs, tol = .05) {
+  const legs = segs.filter(s => isLeg(s, tol)), half = halfWidth(legs), groups = new Map();
+  for (const s of segs) {
+    if (isLeg(s, tol) || classify(s, half, tol).type !== 'arm') continue;
+    const [a, b] = s, side = Math.sign(a[0] + b[0]), z = round(Math.min(a[2], b[2]));
+    if (!side) continue;
+    const key = `${side}/${z}`;
+    if (!groups.has(key)) groups.set(key, {side: side > 0 ? '+x' : '−x', z, segs: []});
+    groups.get(key).segs.push(s);
+  }
+  return [...groups.values()].sort((p, q) => p.z - q.z || p.side.localeCompare(q.side)).map(g => {
+    const far = Math.max(...g.segs.flat().map(p => Math.abs(p[0])));
+    const out = {side: g.side, z: g.z, length: round(far), chords: 0, struts: 0, diagonals: 0, other: 0};
+    for (const [a, b] of g.segs) {
+      const dx = Math.abs(a[0] - b[0]), dy = Math.abs(a[1] - b[1]), dz = Math.abs(a[2] - b[2]);
+      if (Math.abs(Math.abs(a[0]) - far) < tol || Math.abs(Math.abs(b[0]) - far) < tol) out.chords++;
+      else if (dx < tol && dz < tol) out.struts++;
+      else if (dx >= tol && (dy >= tol || dz >= tol)) out.diagonals++;
+      else out.other++;
+    }
+    out.name = g.z >= Math.max(...legs.flat().map(p => p[2])) - tol ? '地線腕金' : '腕金';
+    return out;
+  });
+}
+
+/** 腕金ごとに、水平材・斜材が1本以上あるか。 */
+export function missingArmMembers(arms) {
+  return arms.flatMap(a => [['struts', '水平材'], ['diagonals', '斜材']].filter(([k]) => a[k] < 1).map(([, n]) => `${a.name}（${a.z}m・${a.side}）に${n}がない`));
+}
+
 /** 段ごと・面ごとに、水平材・斜材・中マス材が1本以上あるか。欠けている所の一覧（空なら全部ある）。 */
 export function missingMembers(audit) {
   const out = [];
@@ -91,7 +125,7 @@ function classify(s, half, tol) {
   const [a, b] = s;
   if (isLeg(s, tol)) return {type: 'leg'};
   const onAxis = p => Math.hypot(p[0], p[1]) < tol;
-  if (onAxis(a) || onAxis(b)) return {type: 'peak'};
+  if (onAxis(a) && onAxis(b)) return {type: 'peak'}; // 中心の軸の上だけにある部材（今の設計にはない）
   const fa = facesOf(a, half, tol), fb = facesOf(b, half, tol);
   if (!fa.length || !fb.length) return {type: 'arm'}; // 塔体の外へ出る部材（腕金）
   const level = Math.abs(a[2] - b[2]) < tol;

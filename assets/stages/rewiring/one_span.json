@@ -25,7 +25,8 @@
     {"id": "下相", "arm_index": 0}
   ],
   "target": {"circuit": "1L", "phase": "上相"},
-  "barrier": {"note": "遮断板（活線側に入らないための遮断ネットと遮断棒、決定53）。x は鉄塔の座標で腕金の向き、活線側を正にした m。", "margin": 0.3, "min_height": 1.5, "net_offset": 0.15, "net_width": 1.2, "bar_from_face": 0.8},
+  "barrier": {"note": "遮断板（活線側の腕金の付け根と頂部の遮断棒と危険旗、決定53。塔体の遮断ネットは資料で確かめられないので外した、決定55）。x は鉄塔の座標で腕金の向き、活線側を正にした m。", "margin": 0.3, "min_height": 1.5, "peak_offset": 0.15, "bar_from_face": 0.8},
+  "signs": {"note": "回線標識板（決定55）: 塔体の山形鋼の、各腕金の下（JPH10201060A）と昇塔部（RIIS-RR-93）。色は 1L 赤・2L 青（RIIS-RR-93）。停電作業中の回線の標識板にはタブレット（作業確認票、JPH10201060A）。寸法・高さは仮決め K28", "colors": {"1L": "赤", "2L": "青"}, "below_arm": 1.0, "climb_z": 2.2, "width": 0.45, "height": 0.3},
   "conductor": {"w": 16.0, "diameter": 0.0285, "hold_tension": 20000, "work_tension": 6000, "drop": 1.2},
   "mounts": [{"id": "arm_tip", "name": "アーム先", "inset": 0.3}],
   "places": [

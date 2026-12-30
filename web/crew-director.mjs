@@ -26,6 +26,7 @@ export class Crew {
     m.tag.style.setProperty('--c', `#${CREW[id].color.toString(16).padStart(6, '0')}`);
     this.layer.append(m.tag);
     this.scene.add(w.root);
+    w.root.traverse(o => { o.userData.crew = true; }); // カメラの当たり（orbit-camera.mjs）では部品に数えない
     this.members[id] = m;
     this.put(id, place);
     return m;
@@ -127,7 +128,16 @@ export class Crew {
     const a = this.resolve(t.from).p, b = this.resolve(t.to).p, k = Math.min(1, t.t / t.len);
     if (t.move === 'climb') {
       m.w.root.visible = true;
-      m.pos.set(...lerp3(a, b, k));
+      const p = lerp3(a, b, k), stop = this.gate?.(m, a, b); // 昇塔防止装置（決定54）: 鍵が掛かっていたら、その下で止まって待つ
+      if (stop != null && p[2] > stop) {
+        const ks = Math.max(0, (stop - a[2]) / (b[2] - a[2]));
+        t.t = ks * t.len; m.blocked = true; m.say = '昇塔防止装置に鍵が掛かっていて昇れない';
+        m.pos.set(...lerp3(a, b, ks));
+        m.w.play('idle');
+        return;
+      }
+      if (m.blocked) { m.blocked = false; m.blockedNoted = false; m.say = t.say ?? m.say; }
+      m.pos.set(...p);
       m.w.play('climb', {rate: b[2] > a[2] ? RATE.climb : -RATE.climb});
       this.#face(m, this.resolve(t.to).face ?? this.resolve(t.from).face);
       return;

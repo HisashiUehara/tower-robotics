@@ -55,7 +55,13 @@ out = {
     "spots": line.barrier_spots(),
     "spots_1L": Line(with_live(stage, "1L")).barrier_spots(),
     "target_1L": with_live(stage, "1L")["target"],
+    "signs": line.signs(),
+    "signs_1L": Line(with_live(stage, "1L")).signs(),
+    "climb_leg": [line.climb_leg(), Line(with_live(stage, "1L")).climb_leg()],
 }
 j = Job(line)
 out["trespass"] = [j.trespass("A"), j.trespass("B"), [list(x) for x in j.log], j.st.accident]
+j = Job(line)
+out["lock"] = [j.climb(0, 2.0, "A"), j.climb(0, 6.0, "A"), j.unlock(0, "A"), j.climb(0, 6.0, "A"), j.relock(1, "E"), j.climb(1, 40.0, "E"),
+               dict(j.anti_climb), [list(x) for x in j.log]]
 print(json.dumps(out, ensure_ascii=False, indent=1))

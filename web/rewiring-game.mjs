@@ -5,6 +5,7 @@
 import flow from '../assets/stages/rewiring/flow.json';
 import baseStage from '../assets/stages/rewiring/one_span.json';
 import towerSpec from '../assets/stages/towers/standard_50m.json';
+import {crewKey} from './orbit-camera.mjs';
 import {HoldButton, Labels, NextBanner, decisionCard, h, meter, windStrip} from './flow-ui.mjs';
 import {loadCrew} from './crew3d.mjs';
 import {RewiringCrew} from './rewiring-crew.mjs';
@@ -14,7 +15,7 @@ import {Sfx} from './sound.mjs';
 import {TOOL_NAMES, loadTools} from './tools3d.mjs';
 
 const KEYCAP = {Enter: 'Enter', Escape: 'Esc', ' ': 'Space', ArrowUp: '↑'};
-const KEYS = /^(Enter|Escape|ArrowUp|[ 1-8rfmqvnt])$/;
+const KEYS = /^(Enter|Escape|ArrowUp|[ 1-8rfmqvntu])$/;
 const SEE_STEPS = ['safety', 'pilot', 'deploy', 'rig', 'release', 'sleeve', 'mount', 'barrier']; // 見学モード（?see=工程）で選べる工程
 // どちらの回線が活線か（決定53）: ステージ JSON の circuits[].live。URL の live=1L|2L で変えられる（作業する回線と風の向きも一緒に移る）
 const LIVE = new URLSearchParams(location.search).get('live');
@@ -70,6 +71,13 @@ class RewiringGame {
   }
 
   #input(stageEl) {
+    // Shift+数字: 作業員（1 = A … 5 = E）の手元を追いかけて映す。V で元の視点（orbit-camera.mjs）
+    addEventListener('keydown', e => {
+      const n = crewKey(e);
+      if (!n || !e.shiftKey || e.altKey || e.ctrlKey || e.metaKey) return;
+      e.preventDefault();
+      this.followCrew(n);
+    });
     addEventListener('keydown', e => {
       if (e.altKey || e.ctrlKey || e.metaKey) return;
       const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
@@ -100,6 +108,8 @@ class RewiringGame {
     }
     this.#status();
     this.rc.flipBlock = this.flipBlock;
+    this.rc.job = this.job;
+    this.#gates(dt);
     const s = this.job ? {...this.look(dt), crew: true, earth: this.rc.flags.earth, rope: this.rc.flags.rope, cart: this.rc.cartAt(),
       lanyards: this.rc.lanyards(), moveRopes: this.rc.moveRopes()} : null;
     this.rc.update(this.paused ? 0 : dt, this.view.camera, s);
@@ -110,6 +120,15 @@ class RewiringGame {
     this.labels.update();
     requestAnimationFrame(this.frame);
   };
+
+  /** 昇塔防止装置の扉（決定54）: ルールの鍵の状態に合わせて、なめらかに開け閉めする。 */
+  #gates(dt) {
+    const g = this.view.gear;
+    for (const k of [0, 1]) {
+      const want = this.job ? (this.job.anti_climb[k] === 'open' ? 1 : 0) : (k === 1 ? 1 : 0), now = g.gateOpen(k);
+      if (now !== want) g.setGate(k, now + Math.sign(want - now) * Math.min(Math.abs(want - now), dt * 1.5));
+    }
+  }
 
   /** 活線側の区域（決定53）: 塔の上の作業員が遮断板を越えたら、警報を出して事故にする。 */
   #watchZone() {
@@ -126,6 +145,20 @@ class RewiringGame {
       this.finishWait('accident');
       return;
     }
+  }
+
+  /** 作業員 n（1 = A … 5 = E）の手元（右手）。見えていなければ null。 */
+  crewHand(n) {
+    const m = this.rc.crew.members['ABCDE'[n - 1]];
+    if (!m || !m.w.root.visible) return null;
+    const p = m.w.boneWorld('hand right');
+    return [p.x, p.y, p.z];
+  }
+
+  followCrew(n) {
+    if (!this.crewHand(n)) return;
+    this.view.followCrew(() => this.crewHand(n));
+    this.following = n;
   }
 
   sleep(sec) { return new Promise((res, rej) => this.sleepers.push({at: this.time + sec, res, rej})); }
@@ -418,20 +451,30 @@ class RewiringGame {
   // ---------------------------------------------------------------- 見せる工程
   /** 見学: 遮断板（決定53）。T で、試しに作業員 A が作業側の主柱材から活線側の主柱材へ乗り移る（警報・事故になる）。 */
   async barrierTour() {
-    const s = step('barrier'), spots = this.line.barrierSpots(), side = this.line.liveCircuit.side;
+    const s = step('barrier'), spots = this.line.barrierSpots(), signs = this.line.signs(), side = this.line.liveCircuit.side;
     const cam = {...s.camera, target: [s.camera.target[0], -side * s.camera.target[1], s.camera.target[2]]}; // 活線側を手前に
     this.setMode('show', 'barrier');
     this.view.focus(cam);
     this.banner.set(s.next);
     const count = kind => spots.filter(b => b.kind === kind).length;
     this.panel('card', h('h2', s.title), h('p.cardtext', s.card), h('p.crewnote', s.crew),
-      h('p.note', `鉄塔1基に 遮断ネット ${count('net')}枚（${count('net') / 2}段 × 2面）・遮断棒 ${count('bar')}か所（腕金の付け根 ${count('bar') - 1}・頂部 1）`));
-    this.hints([['Enter', '見学を終える'], ['t', '試しに活線側へ入る']]);
+      h('p.note', `鉄塔1基に 遮断棒 ${count('bar')}か所（腕金の付け根 ${count('bar') - 1}・頂部 1）・回線標識板 ${signs.length}枚（腕金の下 ${signs.filter(g => g.kind === 'circuit_sign').length}・昇塔部 ${signs.filter(g => g.kind === 'climb_sign').length}）・ステップボルト ${this.view.gear.boltSpecs.length}本・昇塔防止装置 1基（扉 ${this.view.gear.device.gates.length}枚）`));
+    this.hints([['Enter', '見学を終える'], ['u', '試しに鍵を開けずに昇る'], ['t', '試しに活線側へ入る']]);
+    this.triedLock = false;
     for (const l of s.labels) this.labels.show(l, TOOL_NAMES[l], () => this.view.anchor(l));
     this.onKey = k => {
+      if (k === 'u' && !this.tried && !this.triedLock) { // 試しに、鍵を開けずに昇る: 昇塔防止装置の下で止まる（決定54）
+        this.triedLock = true;
+        this.rc.crew.plan('A', [{move: 'walk', to: 'leg0:0', say: '鉄塔へ'}, {move: 'climb', to: `leg0:${this.view.gear.device.z - .9}`, say: 'ステップボルトを昇る', noHook: true},
+          {move: 'climb', to: 'leg0:30', say: '鍵を開けずに昇ろうとする'}]);
+        this.follow = 'A';
+        return;
+      }
       if (k !== 't' || this.tried) return;
       this.tried = true;
-      this.rc.crew.plan('A', [{move: 'walk', to: 'leg0:0', say: '鉄塔へ'}, {move: 'climb', to: 'leg0:30', say: '作業側の主柱材を昇る'},
+      this.rc.crew.plan('A', [{move: 'walk', to: 'leg0:0', say: '鉄塔へ'},
+        {act: 'work', sec: 3, say: '昇塔防止装置の鍵を開け、扉を開く', done: () => this.job.unlock(0, '作業員 A')},
+        {move: 'climb', to: 'leg0:30', say: '作業側のステップボルトを昇る'},
         {move: 'climb', to: 'trespass0:30', say: '水平材を伝って活線側へ（してはいけない）'}]);
       this.follow = 'A';
     };

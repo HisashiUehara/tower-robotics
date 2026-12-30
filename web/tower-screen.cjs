@@ -42,4 +42,30 @@ function assemblySegments(near) {
   return {line, built};
 }
 
-module.exports = {lineViewSegments, assemblySegments};
+/** ページ側: 延線・張替のステップボルト（view.gear.bolts）の、つば側の端と先の端。 */
+function lineViewBolts() {
+  const view = (window.rewiring ?? window.stringing).view, mesh = view.gear.bolts, m = new mesh.matrixWorld.constructor(), out = [];
+  for (let i = 0; i < mesh.count; i++) {
+    mesh.getMatrixAt(i, m);
+    const e = m.elements, half = [e[4] / 2, e[5] / 2, e[6] / 2], c = [e[12], e[13], e[14]];
+    out.push([c.map((v, k) => v - half[k]), c.map((v, k) => v + half[k])]);
+  }
+  return out;
+}
+
+/** ページ側: 組立の既設の鉄塔のステップボルト（line_climb の形の中の、長さ 0.22m 前後の水平な棒）。 */
+function assemblyBolts() {
+  const out = [];
+  window.assembly.view.scene.updateMatrixWorld(true);
+  window.assembly.view.scene.traverse(o => {
+    if (!o.isMesh || o.userData?.material !== 'steel' || o.userData.kind !== 'mesh') return;
+    const p = o.geometry.attributes.position, e = o.matrixWorld.elements, at = i => [0, 1, 2].map(k => e[k] * p.getX(i) + e[4 + k] * p.getY(i) + e[8 + k] * p.getZ(i) + e[12 + k]);
+    for (let i = 0; i + 9 < p.count; i += 10) { // 4角の柱 = 10点（端の中心が 8・9 番目）
+      const a = at(i + 8), b = at(i + 9), len = Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+      if (Math.abs(len - .22) < .02 && Math.abs(a[2] - b[2]) < 1e-3) out.push([a, b]);
+    }
+  });
+  return out;
+}
+
+module.exports = {lineViewSegments, assemblySegments, lineViewBolts, assemblyBolts};

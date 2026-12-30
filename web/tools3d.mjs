@@ -2,6 +2,7 @@
 // tools/glb/export.mjs で GLB（色つき）に書き出して読み込む。張替・延線で共通に使う。
 // GLB は y が上なので、ゲーム（z が上）へは x 軸まわりに 90° 回す: Mulmo3D の (x, y, z) → ゲームの (x, -z, y)。
 import * as T from 'three';
+import {HOOK, HOOK_RISE, hookMesh} from './ladder-hook.mjs';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import clampBody from '../assets/models/tools/clamp_body.glb?url';
 import clampGrip from '../assets/models/tools/clamp_grip.glb?url';
@@ -24,11 +25,11 @@ const FILES = {clampBody, clampGrip, detector, hangerFrame, hangerWheels, lever,
 
 /** 道具の名前（ラベル用）。 */
 /** 耐張碍子装置の長さ（取付金具から電線まで、m）と、電線梯子の長さ。 */
-export const TENSION_LEN = 2.92, LADDER_HOOK = [4.97, -.29];
+export const TENSION_LEN = 2.92, LADDER_HOOK = [HOOK.x, HOOK_RISE]; // 電線梯子: 根元から先の連結棒まで、連結棒から電線の中心までの高さ（上が +、決定56）
 
 export const TOOL_NAMES = {hanger: '吊金車（二輪）', sheave1: '一輪金車', sheave2: '二輪金車', clamp: '引留クランプ', lever: '3tレバー',
   detector: '検電器', earth: '接地線', tension: '耐張碍子装置', jumper: 'ジャンパ線', ladder: '電線梯子', ride: '宙乗り機', selfprop: '自走機',
-  special: '専用クランプ', flipped: '反転した吊金車', net: '遮断板（遮断ネット）', bar: '遮断板（遮断棒と危険旗）'};
+  special: '専用クランプ', flipped: '反転した吊金車', bar: '遮断板（遮断棒と危険旗）', sign: '回線標識板とタブレット（停電作業中）', gate: '昇塔防止装置（扉と南京錠）', bolt: 'ステップボルト'};
 
 /** GLB の場面を、z が上のゲームの向きにした Group にする。材質は1つずつ複製する（光らせる・塗るため）。 */
 export function upright(scene) {
@@ -57,8 +58,8 @@ export async function loadTools() {
     lever: () => group('lever'),
     /** 耐張碍子装置（片側）。原点 = 腕金の先の取付金具、+x が径間。電線は x = TENSION_LEN から。 */
     tension: () => group('tensionSet'),
-    /** 電線梯子。原点 = 根元、+x が先。先のフックの中心（電線）は x = 4.97、z = -0.29。 */
-    ladder: () => group('ladder'),
+    /** 電線梯子。原点 = 根元、+x が先。先の連結棒からフックが上へ立ち上がり、電線（x = 4.97、z = LADDER_HOOK[1]）の上に掛かる。 */
+    ladder: () => { const g = group('ladder'); g.add(hookMesh()); return g; },
     /** 宙乗り機・自走機・専用クランプ。原点 = 電線の中心、x = 線の方向。 */
     ride: () => group('rideCart'),
     selfprop: () => group('selfPropelled'),

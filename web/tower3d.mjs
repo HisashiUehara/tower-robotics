@@ -21,7 +21,7 @@ function flangeMatrices(a, b, axis, kind, w, th, out) {
   toAxis.normalize();
   const side = new T.Vector3().crossVectors(d, toAxis).normalize();
   // 主柱材は角に立つので、つばを塔の2つの面へ（±45°）。ほかの部材は面の中と内向き。
-  const pairs = kind === 'leg'
+  const pairs = kind === 'leg' || kind === 'peak'
     ? [toAxis.clone().add(side).normalize(), toAxis.clone().sub(side).normalize()]
     : [toAxis.clone(), side.clone()];
   for (const e of pairs) {

@@ -1,5 +1,6 @@
 // PC版の MuJoCo シーン（site.scene.gz）を WebGL で描く。物体の置き方は towersim/site/scene.py の Poser と同じ。
 import * as T from 'three';
+import {OrbitRig} from './orbit-camera.mjs';
 
 // PC版の固定機能シェーダと同じく、sRGB値のまま照明を計算する（リニア変換をしない）。
 T.ColorManagement.enabled = false;
@@ -150,7 +151,7 @@ export async function loadSiteView(canvas) {
       node.position.set(...pos); node.quaternion.set(...quat);
       node.castShadow = kind !== 'hfield' && !(kind === 'box' && Math.min(...size) < .011);
       node.receiveShadow = true;
-      node.userData = {body: name, kind, material: mat};
+      node.userData = {body: name, kind, material: mat, ground: kind === 'hfield' || name === 'forest', crew: name.startsWith('robot')};
       g.add(node);
     }
   }
@@ -189,9 +190,12 @@ export async function loadSiteView(canvas) {
   const body = name => bodies.get(name);
   const tipLocal = new T.Vector3(...data.tip);
   const toPose = ([p, q]) => [new T.Vector3(...p), new T.Quaternion(...q)];
-  const look = new T.Vector3(11, 3, 5), cam = {dist: 46, az: 200, el: -16};
-  const heightAt = groundHeight(data.terrain), edge = data.terrain[2][0] - 8;
-  let width = 0, height = 0, frames = 0, slow = 0, shadowEvery = 1;
+  const heightAt = groundHeight(data.terrain);
+  let width = 0, height = 0, frames = 0, slow = 0, shadowEvery = 1, lastDt = 0;
+  // カメラ（orbit-camera.mjs、3つの画面で共通）。この画面の shot は [注視点, 距離, 方位, 仰角]（仰角は下向きが負）
+  const rig = new OrbitRig(camera, scene, {ground: (x, y) => heightAt(x, y), maxDist: 600, pickable: o => !o.userData.noPick && o !== sky && !o.material?.transparent});
+  rig.setGoal({target: [11, 3, 5], dist: 46, az: 20, el: 16});
+  rig.jump();
 
   return {
     scene,
@@ -228,13 +232,11 @@ export async function loadSiteView(canvas) {
     },
     mark(p) { marker.visible = !!p; if (p) marker.position.copy(p); },
 
-    /** shot = [注視点, 距離, 方位, 仰角] へなめらかに寄せる。user は見回し操作の分。 */
-    follow([target, dist, az, el], user, dt) {
-      const k = 1 - Math.exp(-dt * 3);
-      look.lerp(dir.set(...target), k);
-      cam.dist += (dist * user.zoom - cam.dist) * k;
-      cam.az += (T.MathUtils.euclideanModulo(az + user.az - cam.az + 180, 360) - 180) * k;
-      cam.el += (T.MathUtils.clamp(el + user.el, -80, -3) - cam.el) * k;
+    rig,
+    /** shot = [注視点, 距離, 方位, 仰角] へなめらかに寄せる（マウス・指の操作は rig が重ねる）。 */
+    follow([target, dist, az, el], _user, dt) {
+      if (!rig.followFn) rig.setGoal({target, dist, az: az + 180, el: -el}); // 作業員を追いかけている間は、その人の手元を映す
+      lastDt = dt;
     },
     /** 上下のパネルで隠れる割合を渡すと、見えている部分の中央に現場が来るようにずらす。 */
     render(dt, {top, bottom}) {
@@ -252,12 +254,8 @@ export async function loadSiteView(canvas) {
       camera.aspect = w / h;
       camera.fov = Math.min(72, 45 / (1 - top - bottom) * Math.sqrt(narrow));
       camera.setViewOffset(w, h, 0, h * (bottom - top) / 2, w, h);
-      const a = rad(cam.az), e = rad(cam.el), fx = -Math.cos(e) * Math.cos(a), fy = -Math.cos(e) * Math.sin(a);
-      const reach = (from, f) => Math.abs(f) < 1e-3 ? Infinity : (Math.sign(f) * edge - from) / f;
-      const d = Math.min(cam.dist * Math.sqrt(narrow), reach(look.x, fx), reach(look.y, fy));
-      camera.position.set(look.x + d * fx, look.y + d * fy, look.z - d * Math.sin(e));
-      camera.position.z = Math.max(camera.position.z, heightAt(camera.position.x, camera.position.y) + 1.6);
-      camera.lookAt(look);
+      camera.updateProjectionMatrix();
+      rig.update(lastDt, Math.sqrt(narrow));
       headlight.position.copy(camera.position);
       sky.position.copy(camera.position);
       sun.shadow.needsUpdate = frames++ % shadowEvery === 0;

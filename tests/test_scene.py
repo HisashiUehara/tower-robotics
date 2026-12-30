@@ -65,8 +65,9 @@ def test_tower_has_six_crossarms_three_per_side():
     tips = {(m.p2[0], m.p2[2]) for m in d.members if m.kind == "arm" and abs(m.p2[0]) > d.waist_width}
     assert len(tips) == 6
     assert sorted(z for x, z in tips if x > 0) == sorted(z for x, z in tips if x < 0) == list(d.arm_levels)
-    # 10 panels x (4 legs + 4 horizontals + 8 braces + 4 midpanel), 6 arms x (4 + 18 web), 4 peak members
-    assert len(d.members) == 10 * 20 + 6 * 22 + 4
+    # 12 panels (10 + the 2 peak panels) x (4 legs + 4 horizontals + 8 braces + 4 midpanel), 6 arms x (4 + 18 web),
+    # 2 地線腕金 x (2 chords + 2 struts + 2 diagonals)
+    assert len(d.members) == 12 * 20 + 6 * 22 + 2 * 6
 
 
 def test_crossarm_web_joins_the_hanger_to_the_chords():
@@ -174,7 +175,8 @@ def test_every_panel_face_has_horizontals_braces_and_midpanel_members():
     """Leg to peak: no panel face may be left with only its legs (the top section once was)."""
     d = build_design()
     bands, audit = panel_audit([(m.p1, m.p2) for m in d.members])
-    assert bands[0][0] == 0 and bands[-1][1] == d.top_leg_height and len(bands) == d.panels + len(d.top_panel_heights)
+    assert bands[0][0] == 0 and bands[-1][1] == d.peak_height
+    assert len(bands) == d.panels + len(d.top_panel_heights) + len(d.peak_panel_heights)
     lacking = [(i, f, key) for (i, f), n in audit.items() for key, v in n.items() if v < 1]
     assert lacking == []
 
@@ -185,3 +187,56 @@ def test_panel_audit_catches_a_missing_brace():
     segs = [(m.p1, m.p2) for m in d.members if not (m.kind == "brace" and max(m.p1[2], m.p2[2]) == top)]
     _, audit = panel_audit(segs)
     assert {f for (i, f), n in audit.items() if n["braces"] == 0} == {0, 1, 2, 3}
+
+
+def test_peak_and_ground_wire_arms_are_framed():
+    """頂部 (地線支持部) is braced like the body, and each 地線腕金 has struts and diagonals, not just chords."""
+    d = build_design()
+    gw = [m for m in d.members if m.kind == "gw_arm"]
+    for sx in (1, -1):
+        mine = [m for m in gw if np.sign(m.p1[0] + m.p2[0]) == sx]
+        far = max(abs(p[0]) for m in mine for p in (m.p1, m.p2))
+        chords = [m for m in mine if max(abs(m.p1[0]), abs(m.p2[0])) == far]
+        struts = [m for m in mine if m not in chords and abs(m.p1[0] - m.p2[0]) < 1e-9]
+        diagonals = [m for m in mine if m not in chords and m not in struts]
+        assert len(chords) == 2 and len(struts) >= 1 and len(diagonals) >= 1
+        assert all(m.p1[2] == m.p2[2] == d.peak_height for m in mine)
+    # nothing ends at a single apex point any more
+    assert not any(np.hypot(*p[:2]) < 1e-6 for m in d.members for p in (m.p1, m.p2))
+
+
+# ---------------------------------------------------------------- 昇降設備（決定54）
+def test_step_bolts_are_staggered_every_40cm_up_each_climbing_leg():
+    """ステップボルト: 主柱材の上下方向に千鳥・縦2列 (JP4104249B2)、40cm 間隔で片面ずつ交互 (JP2008253091A)。"""
+    from towersim.scene.tower import leg_corner, step_bolts
+
+    d = build_design()
+    c, bolts = d.climbing, step_bolts(d)
+    assert sorted({b["leg"] for b in bolts}) == sorted(c["step_bolt_legs"]) and len(c["step_bolt_legs"]) == 2
+    for k in c["step_bolt_legs"]:
+        mine = sorted((b for b in bolts if b["leg"] == k), key=lambda b: b["z"])
+        gaps = np.diff([b["z"] for b in mine])
+        assert np.allclose(gaps, 0.4)  # every 40 cm
+        assert all(a["flange"] != b["flange"] for a, b in zip(mine, mine[1:]))  # the two flanges in turn
+        assert mine[0]["z"] <= 0.5 and mine[-1]["z"] >= d.peak_height - 0.5  # from the foot to the peak
+        for b in mine:  # each sits on its leg and sticks out of the tower
+            corner = np.array(leg_corner(d, k, b["z"]))
+            assert np.linalg.norm(np.array(b["p1"]) - corner) < 0.08
+            assert np.hypot(*b["p2"][:2]) > np.hypot(*b["p1"][:2])
+    # the climbing legs are diagonal, one on each circuit's side (x > 0 and x < 0)
+    signs = [np.sign(leg_corner(d, k, 1)[0]) for k in c["step_bolt_legs"]]
+    assert sorted(signs) == [-1, 1]
+
+
+def test_anti_climb_device_closes_every_leg_3_to_5m_above_ground():
+    """昇塔防止装置: 地上3〜5m (JP2539514Y2)、4本の脚を囲い外が高い。昇る脚の脇だけが開く扉。"""
+    from towersim.scene.tower import anti_climb, step_bolts
+
+    d = build_design()
+    a = anti_climb(d)
+    assert 3.0 <= a["z"] < a["top"] <= 5.0
+    assert len(a["inner"]) == len(a["outer"]) == 4
+    assert all(np.hypot(*o[:2]) > np.hypot(*i[:2]) and o[2] > i[2] for i, o in zip(a["inner"], a["outer"]))
+    assert sorted({g["leg"] for g in a["gates"]}) == sorted(d.climbing["step_bolt_legs"]) and len(a["gates"]) == 4
+    # some bolts run right through the device's height: without opening it there is no way past
+    assert any(a["z"] <= b["z"] <= a["top"] for b in step_bolts(d))

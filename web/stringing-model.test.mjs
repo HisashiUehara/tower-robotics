@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import test from 'node:test';
+import {stepBolts, antiClimb} from './tower-design.mjs';
 import {Job, Site, backTension, engineTension, makeRoute, pyRound, roadUnderLine, routeFactor, siteEval, spanClearance,
   walkEval, windAt, droneWait} from './stringing-model.mjs';
 
@@ -37,6 +38,10 @@ test('pyRound は Python の round と同じ（偶数への丸め）', () => {
 test('PC版と一致: 鉄塔の部材（腕金6つ）・金車・地面', () => {
   same(site.design.members.map(m => [...m.p1, ...m.p2, m.radius, m.kind, m.level]), native.members, 'members');
   assert.equal(site.design.members.filter(m => m.kind === 'arm').length, 24);
+  same(stepBolts(site.design).map(b => [b.leg, b.z, b.flange, ...b.p1, ...b.p2]), native.step_bolts, 'step_bolts');
+  const ac = antiClimb(site.design);
+  same([ac.z, ac.top, ...ac.inner.flat(), ...ac.outer.flat()], [native.anti_climb.z, native.anti_climb.top, ...native.anti_climb.inner.flat(), ...native.anti_climb.outer.flat()], 'anti_climb');
+  assert.deepEqual(ac.gates, native.anti_climb.gates);
   same(site.towers.map((_, i) => site.sheave(i)), native.sheaves, 'sheaves');
   for (const [x, y, g, sl, need, name] of native.ground) {
     same([site.ground(x, y), site.slope(x, y), ...site.spanObstacle(x, y)], [g, sl, need, name], `ground(${x},${y})`);

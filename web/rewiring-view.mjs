@@ -3,6 +3,7 @@
 // 径間の下の物と防護、作業の動きを足す。
 // 見た目だけ。結果は rewiring-model.mjs のルールで決まる。
 import * as T from 'three';
+import {legCorner} from './tower-design.mjs';
 import {byId} from './rewiring-model.mjs';
 import {StringingView} from './stringing-view.mjs';
 import {LADDER_HOOK, TENSION_LEN, glow} from './tools3d.mjs';
@@ -53,18 +54,16 @@ export class RewiringView extends StringingView {
     this.overview();
   }
 
-  // ---------------------------------------------------------------- 遮断板（決定53）
-  /** 活線側に入れないように塞ぐ: 中心の面をまたぐ面ごとの遮断ネット、活線側の腕金の付け根と頂部の遮断棒（赤白）と危険旗。位置はルール（barrierSpots）。 */
+  // ---------------------------------------------------------------- 遮断板（決定53）と回線標識板（決定55）
+  /** 活線側の腕金の付け根と頂部の遮断棒（赤白）と危険旗（ルールの barrierSpots）。塔体の遮断ネットは外した（決定55）。 */
   #barriers() {
-    const d = this.line.site.design, s = this.line.liveCircuit.side, rods = {red: [], white: []}, flags = [], nets = [], grid = [];
+    const d = this.line.site.design, s = this.line.liveCircuit.side, rods = {red: [], white: []}, flags = [];
     this.barrierAt = {};
     this.line.site.towers.forEach((t, k) => {
       const g0 = this.ground(t.x, t.y), at = ([x, y, z]) => [t.x - y, t.y + x, g0 + z];
       for (const b of this.line.barrierSpots()) {
-        if (b.kind === 'net') this.#net(b, at, d, rods, nets, grid);
-        else this.#bar(b, at, d, s, rods, flags);
-        if (k === 0 && b.kind === 'net' && b.z1 === d.arm_levels[0]) this.barrierAt.net ??= at([b.x, b.y, (b.z0 + b.z1) / 2]);
-        if (k === 0 && b.kind === 'bar' && b.z0 === d.arm_levels[0]) this.barrierAt.bar = at([b.x, 0, b.z0 + 1.2]);
+        this.#bar(b, at, d, s, rods, flags);
+        if (k === 0 && b.z0 === d.arm_levels[0]) this.barrierAt.bar = at([b.x, 0, b.z0 + 1.2]);
       }
     });
     const m = new T.Matrix4(), rod = new T.CylinderGeometry(1, 1, 1, 6), g = new T.Group();
@@ -73,27 +72,58 @@ export class RewiringView extends StringingView {
       list.forEach(([a, b, r], i) => mesh.setMatrixAt(i, rodMatrix(a, b, r, m)));
       g.add(mesh);
     }
-    const tris = (pts, mat) => { const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.Float32BufferAttribute(pts.flat(), 3)); g.add(new T.Mesh(geo, mat)); };
-    tris(nets, new T.MeshBasicMaterial({color: 0xff6a2a, transparent: true, opacity: .28, side: T.DoubleSide, depthWrite: false}));
-    tris(flags, new T.MeshLambertMaterial({color: 0xe01818, side: T.DoubleSide}));
-    const lines = new T.BufferGeometry();
-    lines.setAttribute('position', new T.Float32BufferAttribute(grid.flat(), 3));
-    g.add(new T.LineSegments(lines, new T.LineBasicMaterial({color: 0xff7a3a})));
+    const geo = new T.BufferGeometry();
+    geo.setAttribute('position', new T.Float32BufferAttribute(flags.flat(), 3));
+    g.add(new T.Mesh(geo, new T.MeshLambertMaterial({color: 0xe01818, side: T.DoubleSide})));
     for (const o of g.children) o.frustumCulled = false;
     this.barriers = g;
     this.scene.add(g);
+    this.#signs();
   }
 
-  /** 遮断ネット: 塔体の面（傾いている）に沿った四角。枠は赤、目は 0.3m。 */
-  #net(b, at, d, rods, nets, grid) {
-    const fy = Math.sign(b.y), y = z => fy * (d.halfWidth(z) + .06), w = b.width / 2;
-    const c = [[b.x - w, y(b.z0), b.z0], [b.x + w, y(b.z0), b.z0], [b.x + w, y(b.z1), b.z1], [b.x - w, y(b.z1), b.z1]].map(at);
-    nets.push(c[0], c[1], c[2], c[0], c[2], c[3]);
-    for (let i = 0; i < 4; i++) rods.red.push([c[i], c[(i + 1) % 4], .025]);
-    const mix = (u, v) => { const lo = c[0].map((p, i) => p + (c[1][i] - p) * u), hi = c[3].map((p, i) => p + (c[2][i] - p) * u); return lo.map((p, i) => p + (hi[i] - p) * v); };
-    const nu = Math.round(b.width / .3), nv = Math.round((b.z1 - b.z0) / .3);
-    for (let i = 1; i < nu; i++) grid.push(mix(i / nu, 0), mix(i / nu, 1));
-    for (let j = 1; j < nv; j++) grid.push(mix(0, j / nv), mix(1, j / nv));
+  /** 回線標識板（ルールの signs）: 回線の色の板に「1L」「2L」。停電作業中の回線の板の下にはタブレット（作業確認票）。 */
+  #signs() {
+    const g = new T.Group(), spec = this.line.stage.signs, look = {赤: ['#c81e1e', '#fff'], 青: ['#1f4fb8', '#fff']};
+    const tex = (text, [bg, fg], w = 256, h = 170) => {
+      const c = document.createElement('canvas'); c.width = w; c.height = h;
+      const x = c.getContext('2d'); x.fillStyle = bg; x.fillRect(0, 0, w, h); x.strokeStyle = fg; x.lineWidth = 10; x.strokeRect(8, 8, w - 16, h - 16);
+      x.fillStyle = fg; x.font = `bold ${text.length > 3 ? 40 : 96}px sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(text, w / 2, h / 2 + 4);
+      const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t;
+    };
+    const mats = {};
+    const mat = (text, colors) => (mats[text] ??= new T.MeshBasicMaterial({map: tex(text, colors), side: T.DoubleSide}));
+    this.line.site.towers.forEach((t, k) => {
+      const g0 = this.ground(t.x, t.y), at = ([x, y, z]) => new T.Vector3(t.x - y, t.y + x, g0 + z);
+      for (const sg of this.line.signs()) {
+        // 板の向き: 腕金の下の標識板は面に沿って外（設計の x の向き）、昇塔部は角から外（対角の向き）
+        const n = sg.kind === 'climb_sign' ? [Math.sign(sg.x), Math.sign(sg.y), 0] : [Math.sign(sg.x), 0, 0];
+        const len = Math.hypot(n[0], n[1]), off = .06 / len, p = [sg.x + n[0] * off, sg.y + n[1] * off, sg.z];
+        const board = new T.Mesh(new T.PlaneGeometry(spec.width, spec.height), mat(sg.circuit, look[sg.color]));
+        board.up.set(0, 0, 1);
+        board.position.copy(at(p));
+        board.lookAt(at([p[0] + n[0], p[1] + n[1], p[2]]));
+        board.userData.noPick = true;
+        board.name = sg.kind;
+        g.add(board);
+        if (sg.tablet) {
+          const tab = new T.Mesh(new T.PlaneGeometry(spec.width, spec.height * .7), mat('停電作業中', ['#f4f1e6', '#222']));
+          tab.position.copy(at([p[0], p[1], p[2] - spec.height * .9]));
+          tab.quaternion.copy(board.quaternion);
+          tab.userData.noPick = true;
+          tab.name = 'tablet';
+          g.add(tab);
+        }
+        if (k === 0 && sg.kind === 'climb_sign' && sg.tablet) this.barrierAt.sign = at(p).toArray();
+      }
+    });
+    this.signBoards = g;
+    this.scene.add(g);
+    // 見学のラベル: 昇塔防止装置の扉と、ステップボルト（No.1 の昇る脚）
+    const ac = this.gear.device, leg = this.line.climbLeg(), d = this.line.site.design, t0 = this.line.site.towers[0];
+    const at0 = ([x, y, z]) => [t0.x - y, t0.y + x, this.ground(t0.x, t0.y) + z];
+    const c = legCorner(d, leg, ac.top);
+    this.barrierAt.gate = at0([c[0] * 1.15, c[1] * 1.15, ac.top]);
+    this.barrierAt.bolt = at0(legCorner(d, leg, 8));
   }
 
   /** 遮断棒（赤白の縞）と赤い危険旗。腕金の付け根では吊材の高さと主材の少し上に2本、頂部では縦に1本。 */
@@ -156,7 +186,7 @@ export class RewiringView extends StringingView {
     super.render(dt);
   }
 
-  get viewDist() { return this.cam.dist * this.user.zoom; }
+  get viewDist() { return this.rig.distance; }
 
   /** 遠くから見るときに道具を大きく見せる倍率。 */
   get toolScale() { return Math.max(1, Math.min(5, this.viewDist / 30)); }
@@ -423,7 +453,7 @@ export class RewiringView extends StringingView {
     if (id === 'earth') return [tip[0] - .5, tip[1] - 1, tip[2] + .3];
     if (id === 'tension') return [tip[0] - 1.5, tip[1], tip[2] + .5];
     if (id === 'jumper') return [tip[0] - 3, tip[1], tip[2] - 2];
-    if (id === 'net' || id === 'bar') return this.barrierAt[id];
+    if (['bar', 'sign', 'gate', 'bolt'].includes(id)) return this.barrierAt[id];
     if (id === 'ladder' && this.ladderTop) return [this.ladderTop[0] - 2, this.ladderTop[1], this.ladderTop[2] + .6];
     const o = at[id];
     return o ? [o.position.x, o.position.y, o.position.z + .8 * this.toolScale] : tip;

@@ -5,6 +5,7 @@
 import json
 from dataclasses import asdict
 
+from towersim.scene.tower import anti_climb, step_bolts
 from towersim.stringing import model as m
 
 site = m.Site()
@@ -49,6 +50,8 @@ def job(c):
 hills = [(x, y) for x in range(-200, 1001, 137) for y in range(-250, 251, 83)]
 out = {
     "members": [[*mm.p1, *mm.p2, mm.radius, mm.kind, mm.level] for mm in site.design.members],
+    "step_bolts": [[b["leg"], b["z"], b["flange"], *b["p1"], *b["p2"]] for b in step_bolts(site.design)],
+    "anti_climb": anti_climb(site.design),
     "sheaves": [site.sheave(i) for i in range(len(site.towers))],
     "ground": [[x, y, site.ground(x, y), site.slope(x, y), *site.span_obstacle(x, y)] for x, y in hills],
     "walks": [{"span": s, "waypoints": w, "expected": m.walk_eval(site, s, w)} for s, w in PATHS],

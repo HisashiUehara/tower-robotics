@@ -27,6 +27,7 @@ from dataclasses import dataclass, field
 from functools import lru_cache
 from pathlib import Path
 
+from towersim.scene.tower import anti_climb, leg_corner
 from towersim.stringing.model import STAGES, Site
 
 STAGE_PATH = STAGES / "rewiring" / "one_span.json"
@@ -96,22 +97,38 @@ class Line:
         return p[2] > b["min_height"] and p[0] * self.live_circuit["side"] > b["margin"]
 
     def barrier_spots(self) -> list[dict]:
-        """Where the barriers go: a net on each face that crosses the centre plane, for every panel from the
-        legs to the top of the tower body (the climbing route can cross there on a horizontal or a brace);
-        a bar with a red flag on the hanger at the root of every live arm; a bar at the peak."""
+        """Where the barriers go: a bar with a red flag on the hanger at the root of every live arm, and a bar at the
+        peak. (The nets across the tower body are gone: no source puts anything on the crossing members, 決定55.)"""
         d, b, s = self.site.design, self.stage["barrier"], self.live_circuit["side"]
-        legs = [m for m in d.members if m.kind == "leg"]
-        bands = sorted({(round(min(m.p1[2], m.p2[2]), 3), round(max(m.p1[2], m.p2[2]), 3)) for m in legs})
         out = []
-        for i, (z0, z1) in enumerate(bands):
-            for face in (1, -1):
-                out.append({"kind": "net", "where": f"塔体 {i + 1}段目 {'+y' if face > 0 else '−y'}の面", "x": s * b["net_offset"],
-                            "y": face * d.half_width((z0 + z1) / 2), "z0": z0, "z1": z1, "width": b["net_width"]})
         for z in d.arm_levels:
             x = s * (d.half_width(z) + b["bar_from_face"])
             out.append({"kind": "bar", "where": f"活線側の腕金の付け根（高さ {z:g}m）", "x": x, "y": 0.0, "z0": z, "z1": z, "width": 0.0})
-        out.append({"kind": "bar", "where": "頂部", "x": s * b["net_offset"], "y": 0.0, "z0": d.top_leg_height, "z1": d.peak_height, "width": 0.0})
+        out.append({"kind": "bar", "where": "頂部", "x": s * b["peak_offset"], "y": 0.0, "z0": d.top_leg_height, "z1": d.peak_height, "width": 0.0})
         return out
+
+    def signs(self) -> list[dict]:
+        """回線標識板 on the tower body: below every arm, on the face that arm leaves from, and at the foot of each
+        climbing leg (昇塔部). Each names its circuit in its colour; the stopped circuit's boards carry a タブレット."""
+        d, g = self.site.design, self.stage["signs"]
+        target = self.stage["target"]["circuit"]
+        out = []
+        for c in self.stage["circuits"]:
+            for z in d.arm_levels:
+                zz = z - g["below_arm"]
+                out.append({"kind": "circuit_sign", "circuit": c["id"], "color": g["colors"][c["id"]], "where": f"{c['id']} の腕金の下（高さ {zz:g}m）",
+                            "x": c["side"] * d.half_width(zz), "y": 0.0, "z": zz, "tablet": c["id"] == target})
+        for k in d.climbing["step_bolt_legs"]:
+            x, y, z = leg_corner(d, k, g["climb_z"])
+            c = next(c for c in self.stage["circuits"] if c["side"] * x > 0)
+            out.append({"kind": "climb_sign", "circuit": c["id"], "color": g["colors"][c["id"]], "where": f"{c['id']} 側の昇塔部（ステップボルトの脚、高さ {z:g}m）",
+                        "x": x, "y": y, "z": z, "leg": k, "tablet": c["id"] == target})
+        return out
+
+    def climb_leg(self) -> int:
+        """The climbing leg (with step bolts) on the working circuit's side."""
+        d, side = self.site.design, self.circuit(self.stage["target"]["circuit"])["side"]
+        return next(k for k in d.climbing["step_bolt_legs"] if leg_corner(d, k, 1.0)[0] * side > 0)
 
     def phase(self, pid: str) -> dict:
         return by_id(self.stage["phases"], pid)
@@ -242,6 +259,8 @@ class Job:
         self.secured = False
         self.inserted = False
         self.ok_early = False
+        # 昇塔防止装置（決定54）: No.1 は鍵が掛かっている。No.2 は隣塔の班（E）が開けて先に昇っている
+        self.anti_climb = {0: "locked", 1: "open"}
         self.st.minutes += self.method["setup_min"]
         if protect:
             self.st.minutes += self.stage["protection"]["minutes"]
@@ -279,6 +298,24 @@ class Job:
         self.crash(f"{who} が遮断板を越えて活線側に入った")
         return "accident"
 
+    # 昇塔防止装置（決定54）: 鍵を開けないと昇れない。作業が終わったら元に戻す
+    def unlock(self, tower: int, who: str) -> None:
+        if self.anti_climb[tower] == "locked":
+            self.anti_climb[tower] = "open"
+            self.note("auto", f"{who} が No.{tower + 1} の昇塔防止装置の鍵を開け、扉を開いた")
+
+    def climb(self, tower: int, z: float, who: str) -> bool:
+        """Can `who` climb tower's step bolts up to height z (m above ground)? Not past a locked anti-climb device."""
+        if z > anti_climb(self.line.site.design)["z"] and self.anti_climb[tower] == "locked":
+            self.note("blocked", f"{who} は昇れない: No.{tower + 1} の昇塔防止装置に鍵が掛かっている")
+            return False
+        return True
+
+    def relock(self, tower: int, who: str) -> None:
+        if self.anti_climb[tower] == "open":
+            self.anti_climb[tower] = "locked"
+            self.note("auto", f"{who} が No.{tower + 1} の昇塔防止装置の扉を閉じ、鍵を掛けた")
+
     @property
     def over(self) -> bool:
         return bool(self.st.accident) or self.st.done
@@ -312,6 +349,8 @@ class Job:
         done = self.step
         if done not in AUTO_STEPS:
             raise ValueError(done)
+        if done == "safety":  # 昇る前に、No.1 の昇塔防止装置の鍵を開ける（決定54）
+            self.unlock(0, "作業員 A")
         self.spend(done)
         self.note("auto", AUTO_LOG[done])
         order = ["safety", "pilot", "deploy", "rig", "release"] if self.st.method == "hanging" else ["safety", "rig", "release"]
@@ -541,6 +580,8 @@ class Job:
         self.st.done = True
         self.step = "done"
         self.note("done", "延線できる状態になった")
+        for k in (0, 1):  # 作業が終わって降りたら、昇塔防止装置を元に戻す
+            self.relock(k, "最後に降りた人")
 
     # 時間
     def tick(self, dt: float, hold: bool = False) -> list:
@@ -603,6 +644,8 @@ class Job:
             ["2L との離隔（いちばん近づいた所）", "—" if mc == math.inf else f"{mc:.2f}m（安全 {lim:.1f}m）", mc >= lim],
             ["吊金車の展開（反転を戻した）", "—" if st.method != "hanging" else f"反転 {st.flips}台・曳行ロープの切断 {st.rope_cuts}回", not st.rope_cuts and not st.left_flipped],
             ["延線金車（隣の確認）", "延線できる状態" if st.done else "未完了", st.done and not st.reworks],
+            ["昇塔防止装置（作業後に元に戻した）", "両方とも鍵を掛けた" if all(v == "locked" for v in self.anti_climb.values()) else "開いたまま",
+             st.done and all(v == "locked" for v in self.anti_climb.values())],
             ["安全違反", f"{len(st.violations)}回", not st.violations],
             ["工期", f"{st.minutes:.0f}分（目標 {self.stage['contract']['deadline_min']}分）", st.minutes <= self.stage["contract"]["deadline_min"]],
         ]

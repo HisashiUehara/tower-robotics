@@ -65,6 +65,12 @@ test('PC版と一致: 活線側の区域・遮断板の位置・活線側に入�
   same(withLive(stage, '1L').target, native.target_1L, 'target_1L');
   const j = new Job(line);
   same([j.trespass('A'), j.trespass('B'), j.log, j.st.accident], native.trespass, 'trespass');
+  same(line.signs(), native.signs, 'signs');
+  same(new Line(withLive(stage, '1L'), tower).signs(), native.signs_1L, 'signs_1L');
+  same([line.climbLeg(), new Line(withLive(stage, '1L'), tower).climbLeg()], native.climb_leg, 'climb_leg');
+  const k = new Job(line);
+  same([k.climb(0, 2, 'A'), k.climb(0, 6, 'A'), k.unlock(0, 'A') ?? null, k.climb(0, 6, 'A'), k.relock(1, 'E') ?? null, k.climb(1, 40, 'E'),
+    {...k.anti_climb}, k.log], native.lock, 'lock');
 });
 
 test('作業側の腕金にはどこでも行けて、活線側の腕金はどこも区域の中（どちらの回線を活線にしても）', async () => {

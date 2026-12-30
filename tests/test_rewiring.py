@@ -197,17 +197,53 @@ def test_entering_the_live_zone_is_always_an_accident(live):
             assert j.settle().rank == "D"
 
 
-def test_barriers_close_every_panel_and_every_live_arm():
+def test_barriers_are_on_every_live_arm_root_and_the_peak_and_no_nets_remain():
     line = Line()
     d, spots = line.site.design, line.barrier_spots()
-    nets = [s for s in spots if s["kind"] == "net"]
-    legs = {(round(min(m.p1[2], m.p2[2]), 3), round(max(m.p1[2], m.p2[2]), 3)) for m in d.members if m.kind == "leg"}
-    assert {(s["z0"], s["z1"]) for s in nets} == legs and len(nets) == 2 * len(legs)  # both crossing faces, every panel
+    assert not [s for s in spots if s["kind"] == "net"]  # 決定55: no nets across the tower body
     assert sorted(s["z0"] for s in spots if s["kind"] == "bar" and "腕金" in s["where"]) == list(d.arm_levels)
-    # each net stands on the live side of the centre plane, inside the margin, and spans the crossing members
-    b = line.stage["barrier"]
-    for s in nets:
-        assert 0 < abs(s["x"]) < b["margin"] and s["width"] / 2 > abs(s["x"])
+    assert [s["where"] for s in spots if s["kind"] == "bar" and "腕金" not in s["where"]] == ["頂部"]
+    side = line.live_circuit["side"]
+    assert all(s["x"] * side > 0 for s in spots)  # all on the live side
+
+
+@pytest.mark.parametrize("live", ["2L", "1L"])
+def test_circuit_signs_under_every_arm_and_at_each_climbing_leg(live):
+    from towersim.rewiring.model import with_live
+    line = Line(with_live(load_stage(), live))
+    d, signs = line.site.design, line.signs()
+    boards = [s for s in signs if s["kind"] == "circuit_sign"]
+    assert len(boards) == 2 * len(d.arm_levels)
+    for c in line.stage["circuits"]:
+        mine = [s for s in boards if s["circuit"] == c["id"]]
+        assert sorted(s["z"] for s in mine) == [z - line.stage["signs"]["below_arm"] for z in d.arm_levels]
+        assert all(s["x"] * c["side"] > 0 and s["color"] == line.stage["signs"]["colors"][c["id"]] for s in mine)
+    climb = [s for s in signs if s["kind"] == "climb_sign"]
+    assert sorted(s["leg"] for s in climb) == sorted(d.climbing["step_bolt_legs"])
+    # the stopped (work) circuit's boards carry the タブレット, the live one's do not
+    target = line.stage["target"]["circuit"]
+    assert all(s["tablet"] == (s["circuit"] == target) for s in signs)
+    # the climbing leg is the step-bolt leg on the work side, and it is outside the live zone all the way up
+    k = line.climb_leg()
+    from towersim.scene.tower import leg_corner
+    assert not any(line.in_live_zone(leg_corner(d, k, z)) for z in np.linspace(0, d.peak_height, 60))
+
+
+def test_cannot_climb_past_a_locked_anti_climb_device_and_it_is_restored_after_the_job():
+    from towersim.scene.tower import anti_climb
+    job = Job(Line())
+    a = anti_climb(job.line.site.design)
+    assert job.anti_climb[0] == "locked"
+    assert job.climb(0, a["z"] - 0.5, "A")  # below the device: fine
+    assert not job.climb(0, a["z"] + 0.5, "A") and job.log[-1][1] == "blocked"
+    job.unlock(0, "A")
+    assert job.anti_climb[0] == "open" and job.climb(0, 30.0, "A")
+    # play the job through to the end: both devices are locked again
+    job = drive(CAREFUL)
+    assert any("鍵を開け" in t for _, _, t in job.log) and any("鍵を掛けた" in t for _, _, t in job.log)
+    assert job.st.done and job.anti_climb == {0: "locked", 1: "locked"}
+    row = next(r for r in job.checks() if r[0].startswith("昇塔防止装置"))
+    assert row[2]
 
 
 def test_with_live_mirrors_the_job():

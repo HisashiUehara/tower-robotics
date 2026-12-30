@@ -3,6 +3,7 @@
 // 吊金工法の手順（決定46〜、D-13）: 宙乗り機で吊金車を展開（押している間だけ進む）。展開の間はクランプを外さない。展開中の反転を戻さないと、曳行ロープが切れる・専用クランプが絡む。
 // 数値はすべてステージ JSON にある。作業は「分」、出来事は「秒」。乱数は呼ぶ側が 0〜1 の値で渡す。
 import {Site, pyRound} from './stringing-model.mjs';
+import {antiClimb, legCorner} from './tower-design.mjs';
 
 const {hypot, sin, atan2, abs, max, min, floor, PI} = Math;
 export const byId = (list, id) => list.find(x => x.id === id);
@@ -48,19 +49,30 @@ export class Line {
     const b = this.stage.barrier;
     return p[2] > b.min_height && p[0] * this.liveCircuit.side > b.margin;
   }
-  /** 遮断板を付ける所: 中心の面をまたぐ2つの面に各段のネット、活線側の腕金の付け根ごとの遮断棒、頂部の遮断棒。 */
+  /** 遮断板を付ける所: 活線側の腕金の付け根ごとの遮断棒（危険旗）と、頂部の遮断棒。塔体の遮断ネットは外した（決定55）。 */
   barrierSpots() {
-    const d = this.site.design, b = this.stage.barrier, s = this.liveCircuit.side, r3 = v => pyRound(v * 1000) / 1000;
-    const legs = d.members.filter(m => m.kind === 'leg');
-    const bands = [...new Map(legs.map(m => { const lo = r3(Math.min(m.p1[2], m.p2[2])), hi = r3(Math.max(m.p1[2], m.p2[2])); return [`${lo}/${hi}`, [lo, hi]]; })).values()]
-      .sort((p, q) => p[0] - q[0] || p[1] - q[1]);
-    const out = [];
-    bands.forEach(([z0, z1], i) => {
-      for (const face of [1, -1]) out.push({kind: 'net', where: `塔体 ${i + 1}段目 ${face > 0 ? '+y' : '−y'}の面`, x: s * b.net_offset, y: face * d.halfWidth((z0 + z1) / 2), z0, z1, width: b.net_width});
-    });
+    const d = this.site.design, b = this.stage.barrier, s = this.liveCircuit.side, out = [];
     for (const z of d.arm_levels) out.push({kind: 'bar', where: `活線側の腕金の付け根（高さ ${z}m）`, x: s * (d.halfWidth(z) + b.bar_from_face), y: 0, z0: z, z1: z, width: 0});
-    out.push({kind: 'bar', where: '頂部', x: s * b.net_offset, y: 0, z0: d.top_leg_height, z1: d.peak_height, width: 0});
+    out.push({kind: 'bar', where: '頂部', x: s * b.peak_offset, y: 0, z0: d.top_leg_height, z1: d.peak_height, width: 0});
     return out;
+  }
+  /** 回線標識板（決定55）: 各腕金の下の塔体と、昇る脚の昇塔部。回線の色。停電作業中の回線の板にはタブレット。 */
+  signs() {
+    const d = this.site.design, g = this.stage.signs, target = this.stage.target.circuit, out = [];
+    for (const c of this.stage.circuits) for (const z of d.arm_levels) {
+      const zz = z - g.below_arm;
+      out.push({kind: 'circuit_sign', circuit: c.id, color: g.colors[c.id], where: `${c.id} の腕金の下（高さ ${zz}m）`, x: c.side * d.halfWidth(zz), y: 0, z: zz, tablet: c.id === target});
+    }
+    for (const k of d.climbing.step_bolt_legs) {
+      const [x, y, z] = legCorner(d, k, g.climb_z), c = this.stage.circuits.find(c => c.side * x > 0);
+      out.push({kind: 'climb_sign', circuit: c.id, color: g.colors[c.id], where: `${c.id} 側の昇塔部（ステップボルトの脚、高さ ${z}m）`, x, y, z, leg: k, tablet: c.id === target});
+    }
+    return out;
+  }
+  /** 作業側の回線の側にある、ステップボルトの付いた脚。 */
+  climbLeg() {
+    const d = this.site.design, side = this.circuit(this.stage.target.circuit).side;
+    return d.climbing.step_bolt_legs.find(k => legCorner(d, k, 1)[0] * side > 0);
   }
   phase(id) { return byId(this.stage.phases, id); }
 
@@ -142,6 +154,7 @@ export class Job {
     this.secured = false;
     this.inserted = false;
     this.ok_early = false;
+    this.anti_climb = {0: 'locked', 1: 'open'}; // 昇塔防止装置（決定54）: No.2 は隣塔の班（E）が開けて先に昇っている
     this.st.minutes += this.method.setup_min;
     if (protect) this.st.minutes += this.stage.protection.minutes;
   }
@@ -160,6 +173,26 @@ export class Job {
     return 'accident';
   }
   get over() { return Boolean(this.st.accident) || this.st.done; }
+
+  // 昇塔防止装置（決定54）: 鍵を開けないと昇れない。作業が終わったら元に戻す
+  unlock(tower, who) {
+    if (this.anti_climb[tower] !== 'locked') return;
+    this.anti_climb[tower] = 'open';
+    this.note('auto', `${who} が No.${tower + 1} の昇塔防止装置の鍵を開け、扉を開いた`);
+  }
+  /** who が tower のステップボルトを高さ z（地面から m）まで昇れるか。鍵の掛かった昇塔防止装置は越えられない。 */
+  climb(tower, z, who) {
+    if (z > antiClimb(this.line.site.design).z && this.anti_climb[tower] === 'locked') {
+      this.note('blocked', `${who} は昇れない: No.${tower + 1} の昇塔防止装置に鍵が掛かっている`);
+      return false;
+    }
+    return true;
+  }
+  relock(tower, who) {
+    if (this.anti_climb[tower] !== 'open') return;
+    this.anti_climb[tower] = 'locked';
+    this.note('auto', `${who} が No.${tower + 1} の昇塔防止装置の扉を閉じ、鍵を掛けた`);
+  }
 
   wind() {
     const base = this.stage.wind.base;
@@ -183,6 +216,7 @@ export class Job {
   auto() {
     const done = this.step;
     if (!AUTO_STEPS.includes(done)) throw new Error(done);
+    if (done === 'safety') this.unlock(0, '作業員 A'); // 昇る前に、No.1 の昇塔防止装置の鍵を開ける（決定54）
     this.spend(done);
     this.note('auto', AUTO_LOG[done]);
     const order = this.st.method === 'hanging' ? ['safety', 'pilot', 'deploy', 'rig', 'release'] : ['safety', 'rig', 'release'];
@@ -402,6 +436,7 @@ export class Job {
     this.st.done = true;
     this.step = 'done';
     this.note('done', '延線できる状態になった');
+    for (const k of [0, 1]) this.relock(k, '最後に降りた人'); // 作業が終わって降りたら、昇塔防止装置を元に戻す
   }
 
   tick(dt, hold = false) {
@@ -447,6 +482,8 @@ export class Job {
       ['2L との離隔（いちばん近づいた所）', mc === Infinity ? '—' : `${fx(mc, 2)}m（安全 ${fx(lim, 1)}m）`, mc >= lim],
       ['吊金車の展開（反転を戻した）', st.method !== 'hanging' ? '—' : `反転 ${st.flips}台・曳行ロープの切断 ${st.rope_cuts}回`, !st.rope_cuts && !st.left_flipped],
       ['延線金車（隣の確認）', st.done ? '延線できる状態' : '未完了', st.done && !st.reworks.length],
+      ['昇塔防止装置（作業後に元に戻した）', Object.values(this.anti_climb).every(v => v === 'locked') ? '両方とも鍵を掛けた' : '開いたまま',
+        st.done && Object.values(this.anti_climb).every(v => v === 'locked')],
       ['安全違反', `${st.violations.length}回`, !st.violations.length],
       ['工期', `${fx(st.minutes, 0)}分（目標 ${this.stage.contract.deadline_min}分）`, st.minutes <= this.stage.contract.deadline_min],
     ];
