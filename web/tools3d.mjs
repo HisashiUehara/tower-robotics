@@ -28,7 +28,7 @@ export const TENSION_LEN = 2.92, LADDER_HOOK = [4.97, -.29];
 
 export const TOOL_NAMES = {hanger: '吊金車（二輪）', sheave1: '一輪金車', sheave2: '二輪金車', clamp: '引留クランプ', lever: '3tレバー',
   detector: '検電器', earth: '接地線', tension: '耐張碍子装置', jumper: 'ジャンパ線', ladder: '電線梯子', ride: '宙乗り機', selfprop: '自走機',
-  special: '専用クランプ', flipped: '反転した吊金車'};
+  special: '専用クランプ', flipped: '反転した吊金車', net: '遮断板（遮断ネット）', bar: '遮断板（遮断棒と危険旗）'};
 
 /** GLB の場面を、z が上のゲームの向きにした Group にする。材質は1つずつ複製する（光らせる・塗るため）。 */
 export function upright(scene) {

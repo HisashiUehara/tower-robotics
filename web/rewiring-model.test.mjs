@@ -56,3 +56,28 @@ test('比較データに、完了と事故（垂れ込み・地絡・専用ク�
   for (const w of ['民家', '地絡', '専用クランプ', '切れた', '走った']) assert.ok(acc.includes(w), w);
   assert.ok(native.runs.some(r => r.result.outcome === '完了'));
 });
+
+test('PC版と一致: 活線側の区域・遮断板の位置・活線側に入ったときの事故（決定53）', async () => {
+  const {Job, withLive} = await import('./rewiring-model.mjs');
+  same(native.zone.map(([p]) => [p, line.inLiveZone(p)]), native.zone, 'zone');
+  same(line.barrierSpots(), native.spots, 'spots');
+  same(new Line(withLive(stage, '1L'), tower).barrierSpots(), native.spots_1L, 'spots_1L');
+  same(withLive(stage, '1L').target, native.target_1L, 'target_1L');
+  const j = new Job(line);
+  same([j.trespass('A'), j.trespass('B'), j.log, j.st.accident], native.trespass, 'trespass');
+});
+
+test('作業側の腕金にはどこでも行けて、活線側の腕金はどこも区域の中（どちらの回線を活線にしても）', async () => {
+  const {withLive} = await import('./rewiring-model.mjs');
+  for (const live of ['2L', '1L']) {
+    const l = new Line(withLive(stage, live), tower), d = l.site.design, s = l.liveCircuit.side;
+    const pts = d.members.filter(m => m.kind === 'arm' || m.kind === 'arm_web')
+      .flatMap(m => Array.from({length: 12}, (_, i) => m.p1.map((v, k) => v + (m.p2[k] - v) * i / 11)))
+      .filter(p => Math.abs(p[0]) > d.halfWidth(p[2]) + .05);
+    const work = pts.filter(p => Math.sign(p[0]) === -s), hot = pts.filter(p => Math.sign(p[0]) === s);
+    assert.ok(work.length > 200 && hot.length > 200);
+    assert.ok(work.every(p => !l.inLiveZone(p)), `${live}: 作業側の腕金に区域の点がある`);
+    assert.ok(hot.every(p => l.inLiveZone(p)), `${live}: 活線側の腕金に区域の外の点がある`);
+    assert.ok(l.barrierSpots().every(b => b.x * s > 0), `${live}: 遮断板が作業側にある`);
+  }
+});

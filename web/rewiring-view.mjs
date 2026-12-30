@@ -49,7 +49,71 @@ export class RewiringView extends StringingView {
     this.scene.add(this.under);
     this.#engine();
     this.#tensionTowers();
+    this.#barriers();
     this.overview();
+  }
+
+  // ---------------------------------------------------------------- 遮断板（決定53）
+  /** 活線側に入れないように塞ぐ: 中心の面をまたぐ面ごとの遮断ネット、活線側の腕金の付け根と頂部の遮断棒（赤白）と危険旗。位置はルール（barrierSpots）。 */
+  #barriers() {
+    const d = this.line.site.design, s = this.line.liveCircuit.side, rods = {red: [], white: []}, flags = [], nets = [], grid = [];
+    this.barrierAt = {};
+    this.line.site.towers.forEach((t, k) => {
+      const g0 = this.ground(t.x, t.y), at = ([x, y, z]) => [t.x - y, t.y + x, g0 + z];
+      for (const b of this.line.barrierSpots()) {
+        if (b.kind === 'net') this.#net(b, at, d, rods, nets, grid);
+        else this.#bar(b, at, d, s, rods, flags);
+        if (k === 0 && b.kind === 'net' && b.z1 === d.arm_levels[0]) this.barrierAt.net ??= at([b.x, b.y, (b.z0 + b.z1) / 2]);
+        if (k === 0 && b.kind === 'bar' && b.z0 === d.arm_levels[0]) this.barrierAt.bar = at([b.x, 0, b.z0 + 1.2]);
+      }
+    });
+    const m = new T.Matrix4(), rod = new T.CylinderGeometry(1, 1, 1, 6), g = new T.Group();
+    for (const [color, list] of [[0xd8282a, rods.red], [0xf2f2ee, rods.white]]) {
+      const mesh = new T.InstancedMesh(rod, new T.MeshLambertMaterial({color}), list.length);
+      list.forEach(([a, b, r], i) => mesh.setMatrixAt(i, rodMatrix(a, b, r, m)));
+      g.add(mesh);
+    }
+    const tris = (pts, mat) => { const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.Float32BufferAttribute(pts.flat(), 3)); g.add(new T.Mesh(geo, mat)); };
+    tris(nets, new T.MeshBasicMaterial({color: 0xff6a2a, transparent: true, opacity: .28, side: T.DoubleSide, depthWrite: false}));
+    tris(flags, new T.MeshLambertMaterial({color: 0xe01818, side: T.DoubleSide}));
+    const lines = new T.BufferGeometry();
+    lines.setAttribute('position', new T.Float32BufferAttribute(grid.flat(), 3));
+    g.add(new T.LineSegments(lines, new T.LineBasicMaterial({color: 0xff7a3a})));
+    for (const o of g.children) o.frustumCulled = false;
+    this.barriers = g;
+    this.scene.add(g);
+  }
+
+  /** 遮断ネット: 塔体の面（傾いている）に沿った四角。枠は赤、目は 0.3m。 */
+  #net(b, at, d, rods, nets, grid) {
+    const fy = Math.sign(b.y), y = z => fy * (d.halfWidth(z) + .06), w = b.width / 2;
+    const c = [[b.x - w, y(b.z0), b.z0], [b.x + w, y(b.z0), b.z0], [b.x + w, y(b.z1), b.z1], [b.x - w, y(b.z1), b.z1]].map(at);
+    nets.push(c[0], c[1], c[2], c[0], c[2], c[3]);
+    for (let i = 0; i < 4; i++) rods.red.push([c[i], c[(i + 1) % 4], .025]);
+    const mix = (u, v) => { const lo = c[0].map((p, i) => p + (c[1][i] - p) * u), hi = c[3].map((p, i) => p + (c[2][i] - p) * u); return lo.map((p, i) => p + (hi[i] - p) * v); };
+    const nu = Math.round(b.width / .3), nv = Math.round((b.z1 - b.z0) / .3);
+    for (let i = 1; i < nu; i++) grid.push(mix(i / nu, 0), mix(i / nu, 1));
+    for (let j = 1; j < nv; j++) grid.push(mix(0, j / nv), mix(1, j / nv));
+  }
+
+  /** 遮断棒（赤白の縞）と赤い危険旗。腕金の付け根では吊材の高さと主材の少し上に2本、頂部では縦に1本。 */
+  #bar(b, at, d, s, rods, flags) {
+    const striped = (a, z, n = 6) => { for (let i = 0; i < n; i++) (i % 2 ? rods.white : rods.red).push([at(a.map((v, k) => v + (z[k] - v) * i / n)), at(a.map((v, k) => v + (z[k] - v) * (i + 1) / n)), .04]); };
+    const flag = (p, wide = .55, tall = .4) => { const q = [p, [p[0], p[1] + wide, p[2]], [p[0], p[1] + wide, p[2] - tall], [p[0], p[1], p[2] - tall]].map(at); flags.push(q[0], q[1], q[2], q[0], q[2], q[3]); };
+    if (b.z1 > b.z0) { // 頂部
+      striped([b.x, 0, b.z0], [b.x, 0, b.z1 - .3], 8);
+      flag([b.x, 0, b.z1 - .3]);
+      return;
+    }
+    const hanger = d.members.find(m => m.kind === 'arm' && m.p1[1] === 0 && m.p2[1] === 0 && Math.sign(m.p2[0]) === s && Math.abs(m.p2[2] - b.z0) < .01 && Math.abs(m.p2[0]) > Math.abs(m.p1[0]) + 1);
+    const [top, tip] = hanger.p1[2] > hanger.p2[2] ? [hanger.p1, hanger.p2] : [hanger.p2, hanger.p1];
+    const zH = top[2] + (tip[2] - top[2]) * (Math.abs(b.x) - Math.abs(top[0])) / (Math.abs(tip[0]) - Math.abs(top[0]));
+    const h = d.halfWidth(b.z0), L = Math.abs(tip[0]), yc = h * (L - Math.abs(b.x)) / (L - h) + .25;
+    striped([b.x, -yc, zH], [b.x, yc, zH]);
+    striped([b.x, -yc, b.z0 + .45], [b.x, yc, b.z0 + .45]);
+    for (const y of [-yc, yc]) rods.red.push([at([b.x, y, b.z0 + .45]), at([b.x, y, zH]), .03]);
+    flag([b.x, -yc / 2 - .27, zH - .05]);
+    flag([b.x, yc / 2 - .27, zH - .05]);
   }
 
   #props() {
@@ -177,13 +241,13 @@ export class RewiringView extends StringingView {
 
   #targetPts(s) {
     const j = s.job, sag = this.#sag(j), swing = this.line.swing(sag, j.wind()) * j.ropeFactor();
-    return this.curve('1L', '上相', sag, swing);
+    return this.curve(...this.tgt, sag, swing);
   }
 
   #sag(j) { return ['safety', 'pilot', 'deploy', 'rig', 'release'].includes(j.step) ? this.line.sag(this.line.c.hold_tension) : j.sag(); }
 
   #tools(s, segs, poly) {
-    const j = s.job, sc = this.toolScale, tip = this.end(0, '1L', '上相'), k = s.k ?? 1, step = j.step;
+    const j = s.job, sc = this.toolScale, tip = this.end(0, ...this.tgt), k = s.k ?? 1, step = j.step;
     const put = (o, at, rot = 0, size = sc) => { o.visible = Boolean(at); if (at) { o.position.set(...at); o.rotation.set(rot, 0, 0); o.scale.setScalar(size); } };
     const hanging = j.st.method === 'hanging', n = this.blocks.length;
     // 接地線（腕金から電線へ）とロープ
@@ -222,7 +286,7 @@ export class RewiringView extends StringingView {
       tows.push([p[0], p[1] + .12 * sc, p[2] - .3 * sc * down]);
     });
     if (showBlocks) {
-      const end = cartX === null ? this.end(1, '1L', '上相') : this.targetAt(cartX, s);
+      const end = cartX === null ? this.end(1, ...this.tgt) : this.targetAt(cartX, s);
       const low = z => [z[0], z[1], z[2] - .49 * sc];
       poly([low(tip), ...lows, low(end)], 'messenger');
       poly([[tip[0], tip[1] + .12 * sc, tip[2] - .3 * sc], ...tows, [end[0], end[1] + .12 * sc, end[2] - .3 * sc]], 'tow');
@@ -233,7 +297,7 @@ export class RewiringView extends StringingView {
       const p = this.targetAt(rideX, s);
       put(this.ride, [p[0], p[1], p[2]], 0, 1);
       if (step === 'deploy') { // 宙乗り機を引く綱: 前は隣の鉄塔へ、後ろは No.1 の腕金へ
-        segs.push([[p[0] + .36, p[1], p[2] + .2], [...this.end(1, '1L', '上相').slice(0, 2), this.end(1, '1L', '上相')[2] + .3], 'rope']);
+        segs.push([[p[0] + .36, p[1], p[2] + .2], [...this.end(1, ...this.tgt).slice(0, 2), this.end(1, ...this.tgt)[2] + .3], 'rope']);
         segs.push([[p[0] - .36, p[1], p[2] + .2], [tip[0], tip[1], tip[2] + .3], 'rope']);
       }
     } else put(this.ride, null);
@@ -247,16 +311,19 @@ export class RewiringView extends StringingView {
     if (sleeveK > .7) segs.push([[sp[0] - .2, sp[1], sp[2]], [sp[0] + .2, sp[1], sp[2]], 'wire']);
     // 延線金車（アーム先、両端）
     for (const [m, sh] of this.endSheaves.entries()) {
-      const p = this.end(m, '1L', '上相');
+      const p = this.end(m, ...this.tgt);
       put(sh, ['mount', 'done'].includes(step) ? [p[0], p[1], p[2] - .1] : null);
       if (sh.visible) glow(sh, j.inserted ? 0x6a5000 : 0);
     }
     put(this.spareSheave, step === 'rig' ? [tip[0] - 1.5, tip[1] - 1.2, tip[2] + 1.0] : null);
   }
 
+  /** 作業する電線 [回線, 相]（ステージの target。どちらの回線を活線にするかで変わる）。 */
+  get tgt() { const t = this.line.stage.target; return [t.circuit, t.phase]; }
+
   /** 腕金主材（下の水平な材）の上の点: 腕金の先から d m 鉄塔へ寄った所（No.1、1L上相の腕金）。 */
   #armRoot(d, k = 0) {
-    const p = this.line.point(k, '1L', '上相'), t = this.line.site.towers[k], arm = this.#arm();
+    const p = this.line.point(k, ...this.tgt), t = this.line.site.towers[k], arm = this.#arm();
     const out = Math.sign(p[1] - t.y) || 1, inward = k === 0 ? 1 : -1, off = arm.half * d / (arm.len - arm.root);
     return [p[0] + inward * off, p[1] - out * d, p[2] + this.line.c.drop + .04];
   }
@@ -271,7 +338,7 @@ export class RewiringView extends StringingView {
 
   /** 電線梯子の両端: base = 根元（腕金主材の上）、hook = フックが掛かる電線の点、x = その点の No.1 からの m。 */
   ladderEnds(s) {
-    const base = this.#armRoot(LADDER_BASE), [len, hookZ] = LADDER_HOOK, e = this.end(0, '1L', '上相');
+    const base = this.#armRoot(LADDER_BASE), [len, hookZ] = LADDER_HOOK, e = this.end(0, ...this.tgt);
     const at = x => s ? this.targetAt(x, s) : [e[0] + x, e[1], e[2]];
     let x = 1, p = at(x);
     for (let i = 0; i < 20; i++) {
@@ -301,7 +368,7 @@ export class RewiringView extends StringingView {
 
   /** 作業中の電線（1L上相）の、No.1 から at m の所の位置。 */
   targetAt(at, s) {
-    const j = s.job, t = at / this.line.span, a = this.end(0, '1L', '上相'), b = this.end(1, '1L', '上相');
+    const j = s.job, t = at / this.line.span, a = this.end(0, ...this.tgt), b = this.end(1, ...this.tgt);
     const sag = this.#sag(j);
     const sw = this.line.swing(sag, j.wind()) * j.ropeFactor() * 4 * t * (1 - t) * this.line.stage.wind.toward;
     return [lerp(a[0], b[0], t), lerp(a[1], b[1], t) + sw, lerp(a[2], b[2], t) - 4 * sag * t * (1 - t)];
@@ -349,13 +416,14 @@ export class RewiringView extends StringingView {
 
   /** ラベルを出す場所。 */
   anchor(id) {
-    const tip = this.end(0, '1L', '上相');
+    const tip = this.end(0, ...this.tgt);
     const flipped = this.blocks.find((b, i) => b.visible && Math.abs(b.rotation.x) > .5) ?? this.blocks.find(b => b.visible);
     const at = {detector: this.detector, lever: this.lever, clamp: this.clamp, hanger: this.blocks.find(b => b.visible) ?? this.blocks[4], flipped,
       sheave1: this.endSheaves[0], earth: null, ladder: this.ladder, ride: this.ride, selfprop: this.selfprop, special: this.sleeveClamps[0]};
     if (id === 'earth') return [tip[0] - .5, tip[1] - 1, tip[2] + .3];
     if (id === 'tension') return [tip[0] - 1.5, tip[1], tip[2] + .5];
     if (id === 'jumper') return [tip[0] - 3, tip[1], tip[2] - 2];
+    if (id === 'net' || id === 'bar') return this.barrierAt[id];
     if (id === 'ladder' && this.ladderTop) return [this.ladderTop[0] - 2, this.ladderTop[1], this.ladderTop[2] + .6];
     const o = at[id];
     return o ? [o.position.x, o.position.y, o.position.z + .8 * this.toolScale] : tip;

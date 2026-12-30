@@ -164,6 +164,30 @@ async function smoke(browser) {
   console.log(`smoke: 動き一覧 ${n}、見学モード ${seen.join(' → ')} → release`);
 }
 
+/** 遮断板（決定53）: 見学で見られること。どちらの回線を活線にしても、作業員が活線側に入ったら必ず警報と事故になる。 */
+async function barrier(browser) {
+  const page = await browser.newPage({viewport: {width: 1280, height: 720}}), errors = [], out = [];
+  page.on('pageerror', e => errors.push(String(e)));
+  for (const live of ['2L', '1L']) {
+    await page.goto(`${origin}/rewiring.html?see=barrier&live=${live}`);
+    await page.waitForFunction(() => window.rewiring?.mode === 'show' && window.rewiring.view.barriers, null, {timeout: 60000});
+    const before = await page.evaluate(() => ({live: window.rewiring.liveId, target: window.rewiring.line.stage.target.circuit, parts: window.rewiring.view.barriers.children.length, accident: window.rewiring.job.st.accident}));
+    assert.equal(before.live, live);
+    assert.notEqual(before.target, live, '作業する回線は活線でない方');
+    assert.equal(before.accident, '', '見ているだけでは事故にならない');
+    await page.keyboard.press('t');
+    await page.waitForFunction(() => window.rewiring.mode === 'accident', null, {timeout: 90000});
+    const after = await page.evaluate(() => ({accident: window.rewiring.job.st.accident, kinds: window.rewiring.job.log.slice(-2).map(l => l[1]), who: window.rewiring.trespasser}));
+    assert.match(after.accident, /遮断板を越えて活線側に入った/);
+    assert.deepEqual(after.kinds, ['alarm', 'accident'], '警報のあと事故');
+    await page.waitForFunction(() => window.rewiring.mode === 'seemenu', null, {timeout: 30000});
+    out.push(`活線 ${live}: 作業員 ${after.who} が入って事故`);
+  }
+  assert.deepEqual(errors, [], '遮断板: エラー');
+  await page.close();
+  console.log(`barrier: ${out.join('、')}`);
+}
+
 const STOPS = ['release', 'sleeve', 'mount', 'result'];
 const careful = {place: 'town', method: 'hanging', monitor: true, counter: 'rope', stops: ['show', ...STOPS]};
 const field = {place: 'field', method: 'bare', monitor: false, counter: 'wind_up', skip: true, stops: ['release', 'mount', 'result']};
@@ -179,6 +203,7 @@ const rough = {place: 'town', method: 'hanging', monitor: false, counter: 'late'
   const done = r => assert.match(r.text, /張替の準備 完了/, r.text);
   try {
     await smoke(browser);
+    await barrier(browser);
     if (!process.env.SKIP_CAREFUL) {
     const a = await run(browser, 'careful', careful);
     done(a);

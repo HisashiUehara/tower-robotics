@@ -7,6 +7,17 @@ import {Site, pyRound} from './stringing-model.mjs';
 const {hypot, sin, atan2, abs, max, min, floor, PI} = Math;
 export const byId = (list, id) => list.find(x => x.id === id);
 
+/** live の回線を送電中、もう片方を停止（作業側）にしたステージ（どちらが活線かの設定）。作業の電線と風の向きも一緒に移す。 */
+export function withLive(stage, live) {
+  const ids = stage.circuits.map(c => c.id);
+  if (!ids.includes(live)) throw new Error(`no circuit ${live} (have ${ids})`);
+  const s = structuredClone(stage), was = s.circuits.find(c => c.live).id;
+  for (const c of s.circuits) c.live = c.id === live;
+  s.target.circuit = s.circuits.find(c => !c.live).id;
+  if (was !== live) s.wind.toward = -s.wind.toward;
+  return s;
+}
+
 export const AUTO_STEPS = ['safety', 'pilot', 'rig'];
 export const STEP_NAME = {safety: '検電・接地', pilot: 'パイロットロープ', rig: '仕掛け準備', deploy: '吊金車の展開', release: '巻き取り・クランプ解体',
   sleeve: 'スリーブの処理', mount: '延線金車に入れる', done: '完了'};
@@ -29,6 +40,28 @@ export class Line {
   }
 
   circuit(id) { return byId(this.stage.circuits, id); }
+
+  // -- 活線側の区域と遮断板（決定53）。点は鉄塔の座標: x = 腕金の向き（circuits の side が正の側が +）、z = 地面からの高さ
+  get liveCircuit() { return this.stage.circuits.find(c => c.live); }
+  /** 点 [x, y, z] が鉄塔の中心の面を越えて活線側の半分（とその先の腕金・電線）にあるか。地面の近くは入れない。 */
+  inLiveZone(p) {
+    const b = this.stage.barrier;
+    return p[2] > b.min_height && p[0] * this.liveCircuit.side > b.margin;
+  }
+  /** 遮断板を付ける所: 中心の面をまたぐ2つの面に各段のネット、活線側の腕金の付け根ごとの遮断棒、頂部の遮断棒。 */
+  barrierSpots() {
+    const d = this.site.design, b = this.stage.barrier, s = this.liveCircuit.side, r3 = v => pyRound(v * 1000) / 1000;
+    const legs = d.members.filter(m => m.kind === 'leg');
+    const bands = [...new Map(legs.map(m => { const lo = r3(Math.min(m.p1[2], m.p2[2])), hi = r3(Math.max(m.p1[2], m.p2[2])); return [`${lo}/${hi}`, [lo, hi]]; })).values()]
+      .sort((p, q) => p[0] - q[0] || p[1] - q[1]);
+    const out = [];
+    bands.forEach(([z0, z1], i) => {
+      for (const face of [1, -1]) out.push({kind: 'net', where: `塔体 ${i + 1}段目 ${face > 0 ? '+y' : '−y'}の面`, x: s * b.net_offset, y: face * d.halfWidth((z0 + z1) / 2), z0, z1, width: b.net_width});
+    });
+    for (const z of d.arm_levels) out.push({kind: 'bar', where: `活線側の腕金の付け根（高さ ${z}m）`, x: s * (d.halfWidth(z) + b.bar_from_face), y: 0, z0: z, z1: z, width: 0});
+    out.push({kind: 'bar', where: '頂部', x: s * b.net_offset, y: 0, z0: d.top_leg_height, z1: d.peak_height, width: 0});
+    return out;
+  }
   phase(id) { return byId(this.stage.phases, id); }
 
   point(tower, cid, pid) {
@@ -119,6 +152,13 @@ export class Job {
   violate(text) { this.st.violations.push(text); this.note('violation', `安全違反: ${text}`); }
   rework(text, key) { this.st.reworks.push(text); this.spend(key); this.note('rework', `手戻り: ${text}`); }
   crash(text) { this.st.accident = text; this.step = 'done'; this.note('accident', `事故: ${text}`); }
+  /** 作業員が遮断板を越えて活線側に入った: 警報を出し、必ず事故にする。 */
+  trespass(who) {
+    if (this.over) return '';
+    this.note('alarm', `警報: ${who} が活線側の区域に入った`);
+    this.crash(`${who} が遮断板を越えて活線側に入った`);
+    return 'accident';
+  }
   get over() { return Boolean(this.st.accident) || this.st.done; }
 
   wind() {

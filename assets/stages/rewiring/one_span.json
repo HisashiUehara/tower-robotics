@@ -25,6 +25,7 @@
     {"id": "下相", "arm_index": 0}
   ],
   "target": {"circuit": "1L", "phase": "上相"},
+  "barrier": {"note": "遮断板（活線側に入らないための遮断ネットと遮断棒、決定53）。x は鉄塔の座標で腕金の向き、活線側を正にした m。", "margin": 0.3, "min_height": 1.5, "net_offset": 0.15, "net_width": 1.2, "bar_from_face": 0.8},
   "conductor": {"w": 16.0, "diameter": 0.0285, "hold_tension": 20000, "work_tension": 6000, "drop": 1.2},
   "mounts": [{"id": "arm_tip", "name": "アーム先", "inset": 0.3}],
   "places": [

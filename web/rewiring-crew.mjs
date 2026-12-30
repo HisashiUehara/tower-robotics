@@ -1,6 +1,6 @@
 // 張替の作業員の段取り（D-12、決定41・45）。5人の持ち場と、工程ごとに誰が何をするか。
 // 見せる工程は仕事の列を渡して待つ（Enter で早送り）。操作の工程は、毎フレームの状態（rewiring-model.mjs）に合わせて動きを変える。
-// 決まりを動きで見せる: 高い所で動く前には安全帯を掛け替える（crew-director.mjs が自動で入れる）、2L 側（-y）へは行かない、強風ではしゃがんで待つ。
+// 決まりを動きで見せる: 高い所で動く前には安全帯を掛け替える（crew-director.mjs が自動で入れる）、活線側（決定53: 遮断板の先）へは行かない、強風ではしゃがんで待つ。
 // フルハーネスの二丁掛け（決定49）: ランヤード2本を線で描き、掛け替えの間も1本は掛けたまま。昇る間は移動用ロープと塔体に掛ける。
 // 電線へは電線梯子で移る（決定48）。宙乗りは宙乗り機で（Q15）。
 import {Vector3 as V3} from 'three';
@@ -27,26 +27,28 @@ export class RewiringCrew {
     const g = (x, y) => this.view.site.ground(x, y), ground = (x, y, face) => ({p: [x, y, g(x, y)], face});
     const tower = name.match(/^(tip|tipb|root|top|foot|footb)([01])$/);
     if (tower) {
-      const k = Number(tower[2]), P = this.line.point(k, '1L', '上相'), tx = P[0], inward = k === 1 ? 1 : -1, armZ = P[2] + this.line.c.drop;
+      const k = Number(tower[2]), P = this.line.point(k, ...this.view.tgt), tx = P[0], inward = k === 1 ? 1 : -1, armZ = P[2] + this.line.c.drop, w = this.work;
       return {
-        tip: {p: [tx + .7 * inward, 5.3, armZ], face: [0, 1]},
-        tipb: {p: [tx + .7 * inward, 4.2, armZ], face: [0, 1]},
-        root: {p: [tx + .7 * inward, 1.8, armZ], face: [0, 1]},
-        top: {p: [tx + 1.5 * inward, 1.5, armZ - 1.6], face: [-inward, -1]},
-        foot: ground(tx + 4.8 * inward, 4.8, [-inward, -1]),
-        footb: ground(tx + 4.8 * inward, 6.4, [-inward, -1])
+        tip: {p: [tx + .7 * inward, 5.3 * w, armZ], face: [0, w]},
+        tipb: {p: [tx + .7 * inward, 4.2 * w, armZ], face: [0, w]},
+        root: {p: [tx + .7 * inward, 1.8 * w, armZ], face: [0, w]},
+        top: {p: [tx + 1.5 * inward, 1.5 * w, armZ - 1.6], face: [-inward, -w]},
+        foot: ground(tx + 4.8 * inward, 4.8 * w, [-inward, -w]),
+        footb: ground(tx + 4.8 * inward, 6.4 * w, [-inward, -w])
       }[tower[1]];
     }
+    const across = name.match(/^trespass([01]):([\d.]+)$/); // 見学の試し: 同じ面の、活線側の主柱材（遮断板の先）
+    if (across) { const p = this.legPoint(Number(across[1]), Number(across[2]), .35), t = this.line.site.towers[Number(across[1])]; return {p: [p[0], 2 * t.y - p[1], p[2]], face: [0, -this.work]}; }
     const leg = name.match(/^leg([01]):([\d.]+)$/);
-    if (leg) return {p: this.legPoint(Number(leg[1]), Number(leg[2]), .35), face: [-(leg[1] === '1' ? -1 : 1), -1]};
+    if (leg) return {p: this.legPoint(Number(leg[1]), Number(leg[2]), .35), face: [-(leg[1] === '1' ? -1 : 1), -this.work]};
     if (name === 'ladder0') return {p: this.view.ladderEnds(this.s).base, face: [1, 0]};
     if (name === 'hook0') return {p: this.view.ladderEnds(this.s).hook, face: [1, 0], line: true};
     if (name === 'cart') { // 展開中の宙乗り機の所（電線梯子の先より手前には戻らない）
       const at = Math.max(this.view.ladderEnds(this.s).x, (this.s?.deployed ?? 0) * this.line.span);
-      return {p: this.s ? this.view.targetAt(at, this.s) : this.line.point(0, '1L', '上相'), face: [1, 0], line: true};
+      return {p: this.s ? this.view.targetAt(at, this.s) : this.line.point(0, ...this.view.tgt), face: [1, 0], line: true};
     }
     if (name.startsWith('line:')) { // line:60 = 電線の上（No.1 から 60m）、line:2.9:w = 鉄塔の方（-x）を向く
-      const [, x, w] = name.split(':'), at = Number(x), p = this.s ? this.view.targetAt(at, this.s) : this.line.point(0, '1L', '上相');
+      const [, x, w] = name.split(':'), at = Number(x), p = this.s ? this.view.targetAt(at, this.s) : this.line.point(0, ...this.view.tgt);
       return {p, face: w ? [-1, 0] : [1, 0], line: true};
     }
     const PLACES = {yardA: [-8, 11, [1, 0]], yardB: [-9, 13, [1, 0]], yardC: [-10, 9, [1, 0]], engine: [ENGINE[0] + 3.2, ENGINE[1] - 1.5, [0, -1]],
@@ -56,10 +58,13 @@ export class RewiringCrew {
     return ground(x, y, face);
   }
 
-  /** 昇る主柱材（1L 側、No.1 なら +x 寄り）の、地面から z m の所。off = 外へ離す m（足を掛ける所）。 */
+  /** 作業側の回線の向き（世界の y の符号。1L なら +1）。 */
+  get work() { return this.line.circuit(this.line.stage.target.circuit).side; }
+
+  /** 昇る主柱材（作業側、No.1 なら +x 寄り）の、地面から z m の所。off = 外へ離す m（足を掛ける所）。 */
   legPoint(k, z, off = 0) {
     const t = this.line.site.towers[k], d = this.line.site.design, inward = k === 0 ? 1 : -1, h = d.halfWidth(z) + off;
-    return [t.x + inward * h, t.y + h, this.view.site.ground(t.x, t.y) + z];
+    return [t.x + inward * h, t.y + this.work * h, this.view.site.ground(t.x, t.y) + z];
   }
 
   /** 主柱材を昇る仕事（脚の折れ目で一度区切る。昇りながら早送り）。 */
@@ -69,7 +74,7 @@ export class RewiringCrew {
       {move: 'climb', to: `leg${k}:${top}`, say}, {move: 'climb', to: `top${k}`, say: '塔体の中へ'}];
   }
 
-  #armRel(k) { const P = this.line.point(k, '1L', '上相'); return P[2] + this.line.c.drop - this.view.site.ground(this.line.site.towers[k].x, this.line.site.towers[k].y); }
+  #armRel(k) { const P = this.line.point(k, ...this.view.tgt); return P[2] + this.line.c.drop - this.view.site.ground(this.line.site.towers[k].x, this.line.site.towers[k].y); }
 
   // ---------------------------------------------------------------- 工程の始まり
   /** 現場と工法を選ぶ間: 全員が地上で待機。隣塔の E は先に No.2 に昇っている。 */
@@ -252,7 +257,7 @@ export class RewiringCrew {
     const A = this.crew.members.A, d = this.detector, on = this.detectorOn && A?.task?.act === 'detect';
     if (!on) { if (d.parent) d.parent.remove(d); return; }
     if (!d.parent) this.view.scene.add(d);
-    const hand = A.w.boneWorld('hand right', new V3()), tip = new V3(...this.view.end(0, '1L', '上相')).add(new V3(.3, 0, .05));
+    const hand = A.w.boneWorld('hand right', new V3()), tip = new V3(...this.view.end(0, ...this.view.tgt)).add(new V3(.3, 0, .05));
     const reach = Math.min(1, A.task.t / 1.4), dir = tip.clone().sub(hand), len = dir.length();
     dir.normalize();
     d.position.copy(hand);
@@ -276,7 +281,7 @@ export class RewiringCrew {
     if (!m || !this.s || m.task?.move === 'ladder' || m.task?.move === 'walk') return null;
     const on = this.where(m.place).line || (m.task?.move === 'ride');
     if (!on) return null;
-    const a = this.view.end(0, '1L', '上相'), b = this.view.end(1, '1L', '上相');
+    const a = this.view.end(0, ...this.view.tgt), b = this.view.end(1, ...this.view.tgt);
     return Math.max(0, Math.min(this.line.span, (m.pos.x - a[0]) / (b[0] - a[0]) * this.line.span));
   }
 

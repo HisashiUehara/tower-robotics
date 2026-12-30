@@ -7,7 +7,7 @@ import math
 from dataclasses import asdict
 
 from towersim.rewiring.drive import drive
-from towersim.rewiring.model import Line, gust, load_stage
+from towersim.rewiring.model import Job, Line, gust, load_stage, with_live
 
 BASE = {"place": "town", "method": "hanging", "wind_call": "stop", "fix": "lull", "counter": "rope"}
 PLANS = [
@@ -51,5 +51,11 @@ out = {
     "under": [[p, s, line.under_margins(p, s)] for p in ("town", "field") for s in (10.5, 30)],
     "gust": [[name, s / 4, gust(g, stage["wind"]["base"], s / 4)] for name, g in stage["gusts"].items() for s in range(-8, 160, 7)],
     "runs": [run(p, d) for p in PLANS for d in (DRAWS if p is BASE else DRAWS[:1])],
+    "zone": [[[x, y, z], line.in_live_zone((x, y, z))] for x in (-8, -1, -0.31, -0.2, 0, 0.2, 0.31, 1, 8) for y in (-2, 0, 3) for z in (0.5, 1.6, 30)],
+    "spots": line.barrier_spots(),
+    "spots_1L": Line(with_live(stage, "1L")).barrier_spots(),
+    "target_1L": with_live(stage, "1L")["target"],
 }
+j = Job(line)
+out["trespass"] = [j.trespass("A"), j.trespass("B"), [list(x) for x in j.log], j.st.accident]
 print(json.dumps(out, ensure_ascii=False, indent=1))

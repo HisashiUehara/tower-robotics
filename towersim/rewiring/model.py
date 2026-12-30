@@ -20,6 +20,7 @@ SIMPLIFIED_MODEL: ゲーム用の簡略モデル。数値はすべてステー�
 
 from __future__ import annotations
 
+import copy
 import json
 import math
 from dataclasses import dataclass, field
@@ -52,6 +53,22 @@ def by_id(items: list, key: str) -> dict:
     return next(x for x in items if x["id"] == key)
 
 
+def with_live(stage: dict, live: str) -> dict:
+    """The stage with circuit `live` energised and the other one stopped for the work (the setting of
+    which circuit is live). The target and the wind's direction move with it, so the job is the mirror image."""
+    ids = [c["id"] for c in stage["circuits"]]
+    if live not in ids:
+        raise ValueError(f"no circuit {live!r} (have {ids})")
+    s = copy.deepcopy(stage)
+    was = next(c["id"] for c in s["circuits"] if c["live"])
+    for c in s["circuits"]:
+        c["live"] = c["id"] == live
+    s["target"]["circuit"] = next(c["id"] for c in s["circuits"] if not c["live"])
+    if was != live:
+        s["wind"]["toward"] = -s["wind"]["toward"]
+    return s
+
+
 # ---------------------------------------------------------------- 幾何と風
 class Line:
     """1径間の現場: 電線の位置、たるみ、下の物との離隔、風による横の振れ、2L との間隔。"""
@@ -65,6 +82,36 @@ class Line:
 
     def circuit(self, cid: str) -> dict:
         return by_id(self.stage["circuits"], cid)
+
+    # -- 活線側の区域と遮断板（決定53）。点は鉄塔の座標: x = 腕金の向き（circuits の side が正の側が +）、z = 地面からの高さ
+    @property
+    def live_circuit(self) -> dict:
+        return next(c for c in self.stage["circuits"] if c["live"])
+
+    def in_live_zone(self, p) -> bool:
+        """Is the point (x, y, z) past the tower's centre plane into the live half (by more than the margin)?
+        The zone is a vertical half of the tower and everything beyond it (the live arms and conductors),
+        not a height band; the ground around the footings (below min_height) is outside it."""
+        b = self.stage["barrier"]
+        return p[2] > b["min_height"] and p[0] * self.live_circuit["side"] > b["margin"]
+
+    def barrier_spots(self) -> list[dict]:
+        """Where the barriers go: a net on each face that crosses the centre plane, for every panel from the
+        legs to the top of the tower body (the climbing route can cross there on a horizontal or a brace);
+        a bar with a red flag on the hanger at the root of every live arm; a bar at the peak."""
+        d, b, s = self.site.design, self.stage["barrier"], self.live_circuit["side"]
+        legs = [m for m in d.members if m.kind == "leg"]
+        bands = sorted({(round(min(m.p1[2], m.p2[2]), 3), round(max(m.p1[2], m.p2[2]), 3)) for m in legs})
+        out = []
+        for i, (z0, z1) in enumerate(bands):
+            for face in (1, -1):
+                out.append({"kind": "net", "where": f"塔体 {i + 1}段目 {'+y' if face > 0 else '−y'}の面", "x": s * b["net_offset"],
+                            "y": face * d.half_width((z0 + z1) / 2), "z0": z0, "z1": z1, "width": b["net_width"]})
+        for z in d.arm_levels:
+            x = s * (d.half_width(z) + b["bar_from_face"])
+            out.append({"kind": "bar", "where": f"活線側の腕金の付け根（高さ {z:g}m）", "x": x, "y": 0.0, "z0": z, "z1": z, "width": 0.0})
+        out.append({"kind": "bar", "where": "頂部", "x": s * b["net_offset"], "y": 0.0, "z0": d.top_leg_height, "z1": d.peak_height, "width": 0.0})
+        return out
 
     def phase(self, pid: str) -> dict:
         return by_id(self.stage["phases"], pid)
@@ -223,6 +270,14 @@ class Job:
         self.st.accident = text
         self.step = "done"
         self.note("accident", f"事故: {text}")
+
+    def trespass(self, who: str) -> str:
+        """A worker went past the barrier into the live half: alarm, then an accident (always)."""
+        if self.over:
+            return ""
+        self.note("alarm", f"警報: {who} が活線側の区域に入った")
+        self.crash(f"{who} が遮断板を越えて活線側に入った")
+        return "accident"
 
     @property
     def over(self) -> bool:

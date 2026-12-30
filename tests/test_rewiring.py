@@ -1,3 +1,7 @@
+import numpy as np
+import pytest
+
+
 from towersim.rewiring.drive import drive
 from towersim.rewiring.model import Job, Line, gust, load_stage
 
@@ -139,3 +143,78 @@ def test_radio_mishear_is_shown_and_can_be_corrected():
     for _ in range(20):
         job.tick(0.25, True)
     assert job.tool == 0  # 隣が巻いていないので、力は移らない
+
+
+# ---------------------------------------------------------------- 活線側の区域と遮断板（決定53）
+def _points(m, n=12):
+    a, b = np.asarray(m.p1, float), np.asarray(m.p2, float)
+    return [a + (b - a) * t for t in np.linspace(0, 1, n)]
+
+
+def _arm_points(line, side):
+    """Every point along every crossarm member (chords, hanger, posts, web) on one side of the tower."""
+    d = line.site.design
+    return [p for m in d.members if m.kind in ("arm", "arm_web") for p in _points(m) if np.sign(p[0]) == side and abs(p[0]) > d.half_width(p[2]) + 0.05]
+
+
+@pytest.mark.parametrize("live", ["2L", "1L"])
+def test_work_side_arms_are_reachable_everywhere(live):
+    """作業側の腕金にはどこでも行ける: no point on a work-side arm is in the live zone, and no barrier stands there."""
+    from towersim.rewiring.model import with_live
+    line = Line(with_live(load_stage(), live))
+    work = -line.live_circuit["side"]
+    pts = _arm_points(line, work)
+    assert len(pts) > 200
+    assert not any(line.in_live_zone(p) for p in pts)
+    # the climbing leg and the work half of the body are outside the zone too
+    d = line.site.design
+    assert not any(line.in_live_zone((work * d.half_width(z), y, z)) for z in np.linspace(0, d.top_leg_height, 40) for y in (-1, 1))
+    assert all(s["x"] * line.live_circuit["side"] > 0 for s in line.barrier_spots())
+
+
+@pytest.mark.parametrize("live", ["2L", "1L"])
+def test_live_side_arms_are_all_in_the_zone(live):
+    from towersim.rewiring.model import with_live
+    line = Line(with_live(load_stage(), live))
+    pts = _arm_points(line, line.live_circuit["side"])
+    assert len(pts) > 200 and all(line.in_live_zone(p) for p in pts)
+
+
+@pytest.mark.parametrize("live", ["2L", "1L"])
+def test_entering_the_live_zone_is_always_an_accident(live):
+    """作業員が活線側の区域に入ったら必ず事故: at any step, whatever the plan."""
+    from towersim.rewiring.model import with_live
+    stage = with_live(load_stage(), live)
+    for method in ("hanging", "bare"):
+        for steps in range(6):
+            j = Job(Line(stage), method=method)
+            for _ in range(steps):
+                if j.step in ("safety", "pilot", "rig"):
+                    j.auto()
+            assert j.trespass("E") == "accident"
+            assert j.over and j.step == "done" and stage["target"]["circuit"] not in j.st.accident
+            assert [k for _, k, _ in j.log[-2:]] == ["alarm", "accident"]
+            assert j.settle().rank == "D"
+
+
+def test_barriers_close_every_panel_and_every_live_arm():
+    line = Line()
+    d, spots = line.site.design, line.barrier_spots()
+    nets = [s for s in spots if s["kind"] == "net"]
+    legs = {(round(min(m.p1[2], m.p2[2]), 3), round(max(m.p1[2], m.p2[2]), 3)) for m in d.members if m.kind == "leg"}
+    assert {(s["z0"], s["z1"]) for s in nets} == legs and len(nets) == 2 * len(legs)  # both crossing faces, every panel
+    assert sorted(s["z0"] for s in spots if s["kind"] == "bar" and "腕金" in s["where"]) == list(d.arm_levels)
+    # each net stands on the live side of the centre plane, inside the margin, and spans the crossing members
+    b = line.stage["barrier"]
+    for s in nets:
+        assert 0 < abs(s["x"]) < b["margin"] and s["width"] / 2 > abs(s["x"])
+
+
+def test_with_live_mirrors_the_job():
+    from towersim.rewiring.model import with_live
+    s = with_live(load_stage(), "1L")
+    assert s["target"]["circuit"] == "2L" and [c["live"] for c in s["circuits"]] == [True, False]
+    assert s["wind"]["toward"] == -load_stage()["wind"]["toward"]
+    assert with_live(load_stage(), "2L") == load_stage()
+    with pytest.raises(ValueError):
+        with_live(load_stage(), "3L")
